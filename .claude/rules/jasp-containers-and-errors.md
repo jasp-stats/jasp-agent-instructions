@@ -1,4 +1,5 @@
 ---
+description: "Container patterns, HTML output, and error handling in jaspResults"
 paths:
   - "**/R/*.R"
 ---

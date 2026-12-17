@@ -1,4 +1,5 @@
 ---
+description: "gettext/gettextf/qsTr usage, formatting, plurals, Weblate workflow"
 paths:
   - "**/R/*.R"
   - "**/inst/qml/*.qml"

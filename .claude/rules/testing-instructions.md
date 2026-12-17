@@ -1,4 +1,5 @@
 ---
+description: "Test framework, snapshots, and test workflow for JASP analyses"
 paths:
   - "**/tests/testthat/*.R"
 ---

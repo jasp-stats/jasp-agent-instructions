@@ -1,4 +1,5 @@
 ---
+description: "Table lifecycle, columns, rows, footnotes, error display in jaspResults"
 paths:
   - "**/R/*.R"
 ---
@@ -60,6 +61,8 @@ For containers and error handling see [jasp-containers-and-errors.md](jasp-conta
 **Key**: Always attach the table to jaspResults (step 2) **before** checking errors (step 4). This ensures the empty table with error message displays rather than nothing. See [jasp-containers-and-errors.md](jasp-containers-and-errors.md) for the create-then-error pattern.
 
 ---
+
+For long computations, set `$setExpectedSize(nRows)` and add rows as they finish with `$addRows(list(...))`.
 
 ## 2) Column Types
 

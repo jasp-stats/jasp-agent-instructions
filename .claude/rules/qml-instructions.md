@@ -1,4 +1,5 @@
 ---
+description: "QML controls, validation, bindings, UI patterns, and qmllint syntax checking"
 paths:
   - "**/inst/qml/*.qml"
 ---

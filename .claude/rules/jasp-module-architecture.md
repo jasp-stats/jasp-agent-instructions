@@ -1,4 +1,5 @@
 ---
+description: "QML-Desktop-R reactive loop, jaspResults persistence, options mapping, data flow"
 paths:
   - "**/R/*.R"
   - "**/inst/qml/*.qml"

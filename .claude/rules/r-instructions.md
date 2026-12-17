@@ -1,4 +1,5 @@
 ---
+description: "R function structure, validation, jaspResults API, output components, style conventions"
 paths:
   - "**/R/*.R"
 ---
