@@ -1,0 +1,10 @@
+
+# JASP agent files: deployed from jasp-stats/jasp-agent-instructions, do not commit
+/AGENTS.md
+/.claude/
+/.codex/
+/.agents/
+/.github/instructions/
+/.github/skills/
+/.mcp.json
+/.vscode/mcp.json
