@@ -1,0 +1,5 @@
+^AGENTS(\.override)?\.md$
+^(CLAUDE|CLAUDE\.local|GEMINI)\.md$
+^\.(claude|codex|agents|gemini|cursor|windsurf)$
+^\.(cursorrules|windsurfrules|mcp\.json)$
+^codex\.toml$

@@ -11,77 +11,96 @@
 # module-files/gitignore. On a branch without that block, the files deployed
 # earlier are removed again.
 
-marker='# JASP agent files'
-
 say() { echo "jasp-agent-instructions: $*" >&2; }
+fail() { say "nothing changed in $module: $*"; exit 0; }
 
 src=$(cd "$(dirname "$0")" && pwd) || exit 0
+if [ "$1" = --hook ]; then
+  [ "$4" = 0 ] && exit 0 # checkout of single files, not of a branch
+  set -- .
+fi
 unset $(git rev-parse --local-env-vars) # git sets these inside hooks
-src=$(cd "$src" && git rev-parse --show-toplevel) || exit 0 # D:/... on Windows
 
 cd "${1:-.}" 2>/dev/null && top=$(git rev-parse --show-toplevel 2>/dev/null) && cd "$top" || exit 0
-[ -f inst/Description.qml ] && [ -f DESCRIPTION ] || exit 0
-
-module=$(sed -n 's/^Package:[[:space:]]*\([A-Za-z0-9.]*\).*/\1/p' DESCRIPTION)
 state=$(git rev-parse --absolute-git-dir)/jasp-agent-files # one per worktree
 stage=$state/stage
 manifest=$state/manifest # "<hash> <path>" of every file as it was deployed
+module=$(basename "$top")
+
+enabled=
+[ -f inst/Description.qml ] && grep -q '^# JASP agent files:' .gitignore 2>/dev/null && enabled=1
+[ -n "$enabled" ] || [ -f "$manifest" ] || exit 0
+src=$(cd "$src" && git rev-parse --show-toplevel) || exit 0 # D:/... on Windows
 
 # Write the files this module should have into $stage.
 build_stage() {
-  (cd "$src" && git ls-files AGENTS.md .claude .codex | git checkout-index --prefix="$stage/" --stdin) || return 1
-  [ -f "$stage/AGENTS.md" ] || return 1
+  (cd "$src" && git ls-files AGENTS.md .claude) > "$state/sources" || return 1
+  (cd "$src" && git checkout-index --prefix="$stage/" --stdin) < "$state/sources" || return 1
 
-  if [ -f "$src/modules/$module/AGENTS.md" ]; then
-    { echo; cat "$src/modules/$module/AGENTS.md"; } >> "$stage/AGENTS.md"
-  fi
-  cat >> "$stage/AGENTS.md" <<EOF
+  cat >> "$stage/AGENTS.md" <<END || return 1
 
 ## Agent Files
 
-\`AGENTS.md\`, \`.claude/\`, \`.codex/\` and \`.agents/\` are git-ignored copies. Never edit or commit them here. Change the source in \`$src\` (jasp-stats/jasp-agent-instructions); text for this module only goes to \`modules/$module/AGENTS.md\` there.
-EOF
+These shared instructions, \`.claude/\`, \`.agents/\` and \`AGENTS.override.md\` are git-ignored copies. Never edit or commit them here. Change the source in \`$src\` (jasp-stats/jasp-agent-instructions).
 
-  mkdir -p "$stage/.agents"
-  cp -R "$stage/.claude/skills" "$stage/.agents/skills" # Codex
+\`AGENTS.md\` belongs to this module and is committed. It is only for what holds for this module alone. When you learn such a thing and it will matter again, add it there, together with the change it belongs to. No general rules, no personal paths.
+END
+
+  # Claude Code reads .claude/CLAUDE.md, which imports the module's AGENTS.md.
+  # Codex has no imports and reads AGENTS.override.md instead of AGENTS.md.
+  { cat "$stage/AGENTS.md"; echo; echo '@../AGENTS.md'; } > "$stage/.claude/CLAUDE.md" || return 1
+  mv "$stage/AGENTS.md" "$stage/AGENTS.override.md" || return 1
+  if [ -f AGENTS.md ]; then
+    {
+      printf '\nThe rest is a copy of `AGENTS.md`. After changing that file, update the copy: `sh "%s/deploy.sh"`\n\n' "$src"
+      tr -d '\r' < AGENTS.md
+    } >> "$stage/AGENTS.override.md" || return 1
+  fi
+
+  mkdir "$stage/.agents" && cp -R "$stage/.claude/skills" "$stage/.agents/skills" # Codex
+}
+
+# "<hash> <path>" for the paths listed in file $2, relative to folder $1.
+hashes() {
+  (cd "$1" && git hash-object --no-filters --stdin-paths) < "$2" > "$state/hashes" &&
+    [ $(wc -l < "$state/hashes") -eq $(wc -l < "$2") ] && paste -d ' ' "$state/hashes" "$2"
 }
 
 # Fetch the newest instructions at most once a day. This runs in the background,
-# so the next deployment uses them.
+# so the next deployment uses them. Work on another branch is left alone.
 update_source() {
+  [ "$(cd "$src" && git rev-parse --abbrev-ref HEAD '@{upstream}' 2>/dev/null | tr '\n' ' ')" = 'main origin/main ' ] || return
   stamp=$(cd "$src" && git rev-parse --absolute-git-dir)/jasp-agent-update
-  [ -n "$(find "$stamp" -mtime -1 2>/dev/null)" ] && return
-  : > "$stamp"
-  (cd "$src" && GIT_TERMINAL_PROMPT=0 git pull -q --ff-only) </dev/null >/dev/null 2>&1 &
+  [ -f "$stamp.failed" ] && say "the last update of $src failed. Run git pull there."
+  [ "$(cat "$stamp" 2>/dev/null)" = "$(date +%Y-%m-%d)" ] && return
+  date +%Y-%m-%d > "$stamp"
+  (
+    cd "$src" && rm -f "$stamp.failed"
+    GIT_TERMINAL_PROMPT=0 git pull -q --ff-only || : > "$stamp.failed"
+  ) </dev/null >/dev/null 2>&1 &
 }
-
-# "<hash> <path>" for the paths on stdin, relative to folder $1.
-hashes() {
-  (cd "$1" && cat > "$state/paths" && git hash-object --no-filters --stdin-paths < "$state/paths" |
-    awk -v paths="$state/paths" '{ getline path < paths; print $1, path }')
-}
-
-enabled=
-grep -q "^$marker" .gitignore 2>/dev/null && enabled=1
-[ -n "$enabled" ] || [ -f "$manifest" ] || exit 0
 
 mkdir -p "$state" || exit 0
 [ -d "$stage" ] && rm -rf "${stage:?}"
-mkdir "$stage" || exit 0
-touch "$manifest"
-if [ -n "$enabled" ]; then
-  build_stage || { say "could not prepare the files from $src"; exit 0; }
-fi
+mkdir "$stage" && touch "$manifest" || fail "cannot write to $state"
 
-(cd "$stage" && find . -type f) | sed 's|^\./||' | sort | hashes "$stage" > "$state/new"
-cut -d' ' -f2- "$state/new" "$manifest" | sort -u | while IFS= read -r path; do
-  [ -f "$path" ] && echo "$path"
-done | hashes "$top" > "$state/current"
-# Top folders of all these paths, so that files from older deployments count too.
-git ls-files $(cut -d' ' -f2- "$state/new" "$manifest" | sed 's|/.*||' | sort -u) > "$state/tracked"
+# Collect everything first and change nothing if any of it fails.
+: > "$state/wanted"
+if [ -n "$enabled" ]; then
+  build_stage || fail "could not prepare the files from $src"
+  (cd "$stage" && find . -type f) > "$state/found" && sed 's|^\./||' "$state/found" > "$state/staged" || fail "could not list the files"
+  git check-ignore --no-index --stdin < "$state/staged" > "$state/wanted" || fail "its .gitignore does not ignore the files"
+fi
+hashes "$stage" "$state/wanted" > "$state/new" || fail "could not read the new files"
+cut -d ' ' -f 2- "$state/new" "$manifest" | sort -u > "$state/paths"
+while IFS= read -r path; do
+  [ ! -f "$path" ] || echo "$path"
+done < "$state/paths" > "$state/present"
+hashes "$top" "$state/present" > "$state/current" || fail "could not read the present files"
+git ls-files > "$state/tracked" || fail "git ls-files failed"
 
 # Decide per file. Only a missing file, or one that is unchanged since it was
-# deployed, is written or removed; tracked files are left to git.
+# deployed, is written or removed. Tracked files are left to git.
 awk '
   FILENAME ~ /tracked$/  { tracked[$0] = 1; next }
   { path = substr($0, index($0, " ") + 1) }
@@ -90,38 +109,44 @@ awk '
                          { new[path] = $1; all[path] = 1 }
   END {
     for (path in all) {
-      if (path in tracked) continue
-      changed = (path in current) && current[path] != old[path]
-      if (!(path in new)) {
-        if ((path in current) && !changed) print "remove - " path
-      } else if (current[path] == new[path]) print "same " new[path] " " path
-      else if (changed) print "keep " ((path in old) ? old[path] : "-") " " path
-      else print "copy " new[path] " " path
+      before = (path in old) ? old[path] : "-"
+      now = (path in current) ? current[path] : "-"
+      wanted = (path in new) ? new[path] : "-"
+      if (path in tracked)                action = (wanted == "-") ? "" : "tracked -"
+      else if (now == wanted)             action = (now == "-") ? "" : "same " now
+      else if (now != "-" && now != before) action = "keep " before
+      else if (wanted == "-")             action = "remove -"
+      else                                action = "copy " wanted
+      if (action != "") print action " " path
     }
   }
-' "$state/tracked" "$manifest" "$state/current" "$state/new" | sort > "$state/actions"
+' "$state/tracked" "$manifest" "$state/current" "$state/new" > "$state/actions" || fail "could not compare the files"
 
-copied=0 removed=0 kept=
-: > "$manifest"
+copied=0 removed=0 kept= tracked=
+rm -f "$state/manifest.new"
 while read -r action hash path; do
   case $action in
     copy)
-      mkdir -p "$(dirname "$path")" && cp "$stage/$path" "$path" || continue
+      mkdir -p "$(dirname "$path")" && cp "$stage/$path" "$path" || { say "could not write $path"; continue; }
       copied=$((copied + 1)) ;;
     remove)
       rm -f "$path"
       rmdir -p "$(dirname "$path")" 2>/dev/null
       removed=$((removed + 1)) ;;
-    keep)
-      kept="$kept $path" ;;
+    keep) kept="$kept $path" ;;
+    tracked) tracked="$tracked $path" ;;
   esac
-  [ "$hash" = - ] || echo "$hash $path" >> "$manifest"
+  [ "$hash" = - ] || echo "$hash $path" >> "$state/manifest.new"
 done < "$state/actions"
+if [ -f "$state/manifest.new" ]; then mv "$state/manifest.new" "$manifest"; else rm -f "$manifest"; fi
 
 [ "$copied" = 0 ] || say "deployed $copied file(s) to $module"
-[ "$removed" = 0 ] || say "removed $removed file(s) from $module, this branch does not use them"
+[ "$removed" = 0 ] || say "removed $removed file(s) from $module"
 [ -z "$kept" ] || say "kept locally changed:$kept. Move the changes to $src, then delete the copies."
-
-[ -s "$manifest" ] || rm -f "$manifest"
-[ -z "$enabled" ] || update_source
+[ -z "$tracked" ] || say "not deployed, because $module has committed them:$tracked"
+if [ -n "$enabled" ]; then
+  [ $(wc -l < "$state/wanted") -eq $(wc -l < "$state/staged") ] ||
+    say "not deployed, because $module does not ignore them: $(sort "$state/staged" "$state/wanted" | uniq -u | tr '\n' ' '). Update the block in its .gitignore."
+  update_source
+fi
 exit 0

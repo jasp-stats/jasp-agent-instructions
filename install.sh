@@ -7,52 +7,63 @@
 # and to the existing JASP modules in the given folders (a module, or a folder
 # that contains modules). --no-template changes only those existing modules.
 
-marker='# Added by jasp-agent-instructions'
 src=$(cd "$(dirname "$0")" && pwd) || exit 1
+script=\'$(printf '%s' "$src/deploy.sh" | sed "s/'/'\\\\''/g")\' # quoted for sh
+tag='# jasp-agent-instructions'
+line="if [ -f $script ]; then sh $script --hook \"\$@\"; else echo 'jasp-agent-instructions is gone from this machine, run its install.sh again' >&2; fi $tag"
 
 template=1
 [ "$1" = --no-template ] && { template=; shift; }
 
+# Write both hooks into folder $1. Only the line with our tag is ever replaced.
 add_hooks() {
-  mkdir -p "$1" || return
+  mkdir -p "$1" || return 1
   for hook in post-checkout post-merge; do
     file=$1/$hook
-    if [ -f "$file" ] && ! grep -q "^$marker" "$file"; then
-      echo "skipped $file: another hook is there. Add this line to it: sh '$src/deploy.sh'" >&2
+    if [ ! -f "$file" ]; then
+      echo '#!/bin/sh' > "$file" || return 1
+    elif grep -q "$tag\$" "$file"; then
+      others=$(grep -v "$tag\$" "$file")
+      printf '%s\n' "$others" > "$file" || return 1
+    else
+      echo "skipped $file: another hook is there. Add this line to it: $line" >&2
       continue
     fi
-    cat > "$file" <<EOF
-#!/bin/sh
-$marker: deploys the agent files into JASP modules.
-[ -f inst/Description.qml ] || exit 0
-[ "\$3" = 0 ] && exit 0 # checkout of single files, not of a branch
-if [ -f '$src/deploy.sh' ]; then
-  sh '$src/deploy.sh'
-else
-  echo "jasp-agent-instructions: '$src' is gone, run install.sh again" >&2
-fi
-exit 0
-EOF
-    chmod +x "$file"
+    printf '%s\n' "$line" >> "$file" && chmod +x "$file" || return 1
   done
 }
 
+# With core.hooksPath, git ignores the hooks that this script could write.
+other_hooks() {
+  echo "skipped $1: core.hooksPath is set to $2. Add this line to post-checkout and post-merge there: $line" >&2
+}
+
 if [ -n "$template" ]; then
-  dir=$(git config --global --type=path init.templateDir)
-  if [ -z "$dir" ]; then
-    dir=$HOME/.git-templates
-    git config --global init.templateDir "$dir"
+  hookspath=$(git config --global core.hooksPath)
+  dir=$(git config --global --path init.templateDir)
+  if [ -n "$hookspath" ]; then
+    other_hooks "new clones" "$hookspath"
+  else
+    if [ -z "$dir" ]; then
+      dir=$HOME/.git-templates
+      git config --global init.templateDir "$dir" || exit 1
+    fi
+    add_hooks "$dir/hooks" || { echo "could not write the hooks in $dir/hooks" >&2; exit 1; }
+    echo "new clones: hooks in $dir/hooks"
   fi
-  add_hooks "$dir/hooks"
-  echo "new clones: hooks in $dir/hooks"
 fi
 
 for folder; do
   for module in "$folder" "$folder"/*/; do
     [ -f "$module/inst/Description.qml" ] || continue
-    hooks=$(cd "$module" && git rev-parse --path-format=absolute --git-path hooks) || continue
-    add_hooks "$hooks"
-    echo "existing clone: $module"
+    hookspath=$(cd "$module" && git config core.hooksPath)
+    if [ -n "$hookspath" ]; then
+      other_hooks "$module" "$hookspath"
+    else
+      gitdir=$(cd "$module" && cd "$(git rev-parse --git-common-dir)" && pwd) || continue
+      add_hooks "$gitdir/hooks" || { echo "could not write the hooks in $gitdir/hooks" >&2; continue; }
+      echo "existing clone: $module"
+    fi
     sh "$src/deploy.sh" "$module"
   done
 done
