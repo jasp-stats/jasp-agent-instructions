@@ -101,16 +101,15 @@ test_that("Plot name matches", {
 })
 ```
 
-### Loading from .jasp example files
+### Loading from .jasp files
 
 ```r
-jaspFile <- testthat::test_path("..", "..", "examples", "Example Name.jasp")
-opts     <- jaspTools::analysisOptions(jaspFile)
-dataset  <- jaspTools::extractDatasetFromJASPFile(jaspFile)
-encoded  <- jaspTools:::encodeOptionsAndDataset(opts, dataset)
+jaspFile <- jaspTools::examplePath("Example Name.jasp", source = "library") # or "verified", "other"
 set.seed(1)
-results  <- jaspTools::runAnalysis("AnalysisName", encoded$dataset, encoded$options, encodedDataset = TRUE, view = FALSE)
+results  <- jaspTools::runAnalysisFromJaspFile(jaspFile, analysis = 1, view = FALSE)
 ```
+
+CI runs the tests with the jaspBase of `renv.lock`. If that is older than 0.20.6, use the second variant under "Running a Specific Analysis" in the main instructions.
 
 ### Key testing functions
 
@@ -123,7 +122,7 @@ results  <- jaspTools::runAnalysis("AnalysisName", encoded$dataset, encoded$opti
 
 - `"debug.csv"` is a built-in jaspTools dataset containing most data types
 - Use `set.seed()` before running analyses for reproducibility
-- Example .jasp files in `examples/` provide pre-configured options and datasets
+- `.jasp` files provide options with their dataset: `inst/examples/` (`source = "library"`) and `tests/testthat/jaspfiles/` (`"verified"`, `"other"`)
 
 ## 6) Test Snapshots
 
@@ -155,7 +154,7 @@ Run `agentTestAll()` to establish baseline -- all tests should pass.
 
 ### After making code changes
 
-1. Run `devtools::load_all()` to hot-reload R changes
+1. Reinstall the module: `renv::install(".", prompt = FALSE)`
 2. Run `agentTestAnalysis("AnalysisName")` for quick iteration on the affected analysis
 3. Once the specific tests pass, run `agentTestAll()` to check for regressions
 

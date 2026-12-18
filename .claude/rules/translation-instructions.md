@@ -44,7 +44,7 @@ label <- gettextf("%s%% CI for Mean Difference", 100 * alpha)
 msg <- ngettext(n,
                 "One observation removed",
                 "%d observations removed",
-                domain = "R-jaspEquivalenceTTests")
+                domain = "R-<moduleName>")
 ```
 
 ### Column overtitles with dynamic content:
@@ -249,7 +249,7 @@ fieldLabel <- qsTr("Scale variable")
 
 ## 9) Weblate Integration
 
-- Weblate repo: `jaspequivalencettests-qml` and `jaspequivalencettests-r`
+- Weblate repo: `<modulename>-qml` and `<modulename>-r`
 - Automated workflow: `.github/workflows/translations.yml`
 - Scheduled runs: Weekly on Saturday at 2:45 AM
 - Manual trigger: `workflow_dispatch` available

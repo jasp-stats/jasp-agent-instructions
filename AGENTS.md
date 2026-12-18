@@ -22,6 +22,7 @@ For comprehensive guidance on specific topics, read the corresponding rule file 
 - **[Translation (i18n)](.claude/rules/translation-instructions.md)** - gettext/gettextf/qsTr usage, formatting, plurals. Read when working on `R/*.R`, `inst/qml/*.qml`, or `po/`.
 - **[Output Structure](.claude/rules/jasp-output-structure.md)** - Reading/testing serialized output (containers, tables, plots, state). Read when working on `tests/testthat/*.R` or `R/*.R`.
 - **[Git Workflow](.claude/rules/git-workflow.md)** - Commit conventions, branch strategy, PR guidelines. Read before any git operations.
+- **[Testing in JASP](.claude/skills/test-in-jasp/SKILL.md)** - Running the module in the real JASP Desktop over its RPC interface. Read when jaspTools cannot answer the question: QML form behaviour, column types, what JASP passes to R, a bug a user reports.
 - **[Math & Literature Tools](.claude/rules/math-and-literature-tools.md)** - StatsVault literature search, Wolfram/Mathematica, Python symbolic and arbitrary-precision numerics. Machine-level: verify before relying.
 
 ## Running R
@@ -54,10 +55,9 @@ Rscript --no-init-file -e 'source(".claude/session_startup.R")'
 
 Restores renv, installs the module and jaspTools, sets `module.dirs`.
 
-### Hot-Reload After Code Changes
+### After Code Changes
 
-- **R code only changed:** `devtools::load_all()` inside the Rscript call
-- **QML, dependencies, or imports changed:** `renv::install(".", prompt = FALSE)`
+Reinstall the module with `renv::install(".", prompt = FALSE)`, then run the analysis or test. Do not use `devtools::load_all()`: with jaspBase 0.20.6 or later, every analysis then fails with "Cannot create QML Form".
 
 ### Running Tests
 
@@ -117,19 +117,26 @@ set.seed(1)
 results <- jaspTools::runAnalysis("AnalysisName", "debug.csv", options, view = FALSE)
 ```
 
-**From a .jasp example file:**
+**From a .jasp file** (an example, or the file a user sent to report a bug):
 ```r
-jaspFile <- file.path("examples", "Example Name.jasp")
-opts     <- jaspTools::analysisOptions(jaspFile)
-dataset  <- jaspTools::extractDatasetFromJASPFile(jaspFile)
-encoded  <- jaspTools:::encodeOptionsAndDataset(opts, dataset)
+jaspFile <- "path/to/file.jasp"
 set.seed(1)
-results  <- jaspTools::runAnalysis("AnalysisName", encoded$dataset, encoded$options, encodedDataset = TRUE, view = FALSE)
+results  <- jaspTools::runAnalysisFromJaspFile(jaspFile, analysis = 1, view = FALSE)
 ```
 
-The encoding step is required because JASP internally encodes variable names and options to resolve ambiguities (e.g., same variable used with different types).
+`analysis` is the position or name of the analysis in the file. `jaspTools::examplePath("Name.jasp", source = "library")` finds the examples in `inst/examples/`; `source = "verified"` and `"other"` find those in `tests/testthat/jaspfiles/`.
 
-**From a user-provided .jasp file:** Use the same pattern above. This is the primary way to reproduce bugs reported by users.
+This needs jaspBase 0.20.6 or later. If `renv.lock` pins an older one, do not upgrade it for this. Use:
+```r
+allOptions <- jaspTools::analysisOptions(jaspFile)
+if (!is.null(attr(allOptions, "analysisName"))) allOptions <- list(allOptions) # only one analysis
+options    <- allOptions[[1]]
+dataset    <- jaspTools::extractDatasetFromJASPFile(jaspFile)
+set.seed(1)
+results    <- jaspTools::runAnalysis(attr(options, "analysisName"), dataset, options, view = FALSE)
+```
+
+Unlike `runAnalysisFromJaspFile()`, this does not apply `inst/Upgrades.qml`. With a file from an older module version, renamed options are then ignored with only a warning, and output can be missing although the status is `complete`. Rename those options by hand first.
 
 **NEVER instantiate jaspResults C++ objects directly** (e.g., `jaspResultsClass$new()`, `create_cpp_jaspResults()`, `jaspBase:::initJaspResults()`). These require JASP Desktop C++ initialization unavailable in headless R sessions. They crash with `Rcpp::not_initialized` or `Expecting an external pointer`. Always use `jaspTools::runAnalysis()` or `agentTestAll()` which handle initialization internally.
 
@@ -160,14 +167,15 @@ After `runAnalysis()`, check:
 ├── inst/
 │   ├── qml/                     # QML interface definitions
 │   ├── Descriptions/            # Analysis descriptions (Description.qml)
+│   ├── examples/                # Example .jasp files of the Data Library
 │   ├── help/                    # Markdown help files
 │   └── Upgrades.qml             # Version upgrade mappings
-├── examples/                    # Example .jasp files for testing
 ├── tests/testthat/              # Unit tests using jaspTools
-├── .codex/                      # Codex CLI config and execution policy
-├── .agents/skills/              # Skills (debugging, advisor)
+│   └── jaspfiles/               # .jasp files for tests: verified/, other/
+├── AGENTS.md                    # Notes on this module alone
 ├── .claude/
 │   ├── rules/                   # Rule files (referenced above)
+│   ├── skills/                  # Debugging, testing in JASP (Codex: .agents/skills/)
 │   ├── r-preamble.R             # Per-call R bootstrap
 │   └── session_startup.R        # One-time R setup
 ├── .github/workflows/           # CI/CD automation
@@ -183,7 +191,7 @@ After `runAnalysis()`, check:
 
 ## Critical Safety Rules
 
-- **NEVER directly edit test files** under `tests/`. Test files are human-owned. Fix source code instead.
+- **NEVER change a test to make it pass.** Fix the source code instead. Add or update tests only for an intended change in behaviour, and say so.
 - **NEVER automatically accept snapshot changes** -- always notify user for manual inspection.
 - **NEVER push/create PRs/merge without explicit human approval.**
 - **NEVER use `library()` or `require()`** in R code -- use `package::function()` syntax.

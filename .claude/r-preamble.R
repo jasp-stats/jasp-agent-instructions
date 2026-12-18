@@ -12,8 +12,8 @@
 renv::load()
 library(jaspTools)
 # installJaspCorePkgs = FALSE is load-bearing: it defaults to TRUE, and with
-# force = TRUE (also the default) every call would reinstall jaspBase,
-# jaspResults and jaspGraphs. Installing those is session_startup.R's job.
+# force = TRUE (also the default) every call would replace the jaspBase and
+# jaspGraphs of renv.lock with the newest ones.
 setupJaspTools(installJaspCorePkgs = FALSE, quiet = TRUE)
 setPkgOption("module.dirs", ".")
 setPkgOption("reinstall.modules", FALSE)

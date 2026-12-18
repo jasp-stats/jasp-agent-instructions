@@ -19,6 +19,7 @@ if (.Platform$OS.type == "windows") {
 renv::restore(prompt = FALSE)
 renv::install(c(".", "jasp-stats/jaspTools"), prompt = FALSE)
 library(jaspTools)
-setupJaspTools()
+# Keep the jaspBase and jaspGraphs of renv.lock: by default this installs the newest ones.
+setupJaspTools(pathJaspDesktop = NULL, installJaspModules = FALSE, installJaspCorePkgs = FALSE)
 setPkgOption("module.dirs", ".")
 setPkgOption("reinstall.modules", FALSE)

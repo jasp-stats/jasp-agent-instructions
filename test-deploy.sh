@@ -43,10 +43,11 @@ git init -q upstream
   echo old > AGENTS.md
   echo old > .claude/CLAUDE.md
   printf '^renv$' > .Rbuildignore
+  echo AGENTS.md > .gitignore # must get in all the same
   mkdir -p .github/instructions .github/workflows
   echo old | tee CLAUDE.md codex.toml > .github/instructions/r.instructions.md
   touch .github/workflows/unittests.yml
-  git add -A
+  git add -A -f
   git commit -qm tracked
   git branch before
 )
@@ -68,7 +69,7 @@ check "conversion needs a branch of its own" sh -c '! sh source/add-module.sh up
   git merge -q convert
 )
 check "first commit only removes the agent files" test "$(git -C upstream diff --name-status convert~3 convert~2 | cut -f 1 | sort -u)" = D
-check "and leaves the other files"      test "$(git -C upstream ls-tree -r --name-only convert~2 | tr '\n' ' ')" = ".Rbuildignore .github/workflows/unittests.yml DESCRIPTION inst/Description.qml "
+check "and leaves the other files"      test "$(git -C upstream ls-tree -r --name-only convert~2 | tr '\n' ' ')" = ".Rbuildignore .github/workflows/unittests.yml .gitignore DESCRIPTION inst/Description.qml "
 check "second commit ignores them"      test "$(git -C upstream diff --name-only convert~2 convert~1 | tr '\n' ' ')" = ".Rbuildignore .gitignore AGENTS.md "
 check "old .Rbuildignore line survives" grep -qxF '^renv$' upstream/.Rbuildignore
 check "second conversion is refused"    sh -c '! sh source/add-module.sh upstream'

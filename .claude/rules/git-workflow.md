@@ -14,8 +14,6 @@ paths:
 <type>: <short description>
 
 [optional body if needed]
-
-Co-Authored-By: Claude Sonnet 4.5 <noreply@anthropic.com>
 ```
 
 ### Types:
@@ -54,7 +52,7 @@ git checkout -b feature/descriptive-name
 ### 1. Before committing:
 ```bash
 # Run full test suite
-Rscript -e "library(jaspTools); agentTestAll()"
+Rscript --no-init-file -e 'source(".claude/r-preamble.R"); agentTestAll()'
 
 # Check git status
 git status
@@ -73,14 +71,9 @@ git add tests/testthat/test-equivalenceonesamplettest.R
 # git add -A  # Be careful with this
 ```
 
-### 3. Commit locally with co-author:
+### 3. Commit locally:
 ```bash
-git commit -m "$(cat <<'EOF'
-feat: add descriptives table
-
-Co-Authored-By: Claude Sonnet 4.5 <noreply@anthropic.com>
-EOF
-)"
+git commit -m "feat: add descriptives table"
 ```
 
 **Local commits are OK. Pushing to remote requires human approval.**
@@ -92,6 +85,7 @@ Before every commit, go through this list:
 - ✅ All tests ran and pass (`jaspTools::agentTestAll()`); report the real results
 - ✅ Failures are fixed in the source, never by weakening an expectation or refreshing a snapshot
 - ✅ R code, QML and translations are consistent
+- ✅ For a larger change, or one that alters results: a reviewer with fresh context has read the diff (a read-only subagent given the intent and the diff, or a person), and valid findings are fixed
 - ✅ You are on a feature branch, not `master`
 - ✅ No unintended files staged (.env, credentials, etc.)
 - ✅ Commit message is concise and descriptive
@@ -132,7 +126,7 @@ When human approves creating a PR:
 - ❌ Personal IDE settings
 - ❌ Large data files
 - ❌ Credentials or API keys
-- ❌ `CLAUDE.local.md` (personal preferences)
+- ❌ Agent files other than `AGENTS.md` (they are git-ignored; never `git add -f` them)
 
 ## CI/CD Integration
 

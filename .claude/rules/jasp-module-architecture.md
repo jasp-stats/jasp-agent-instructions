@@ -132,7 +132,7 @@ For multi-variable lists, check `length(options[["variables"]]) > 0`.
 
 ### Column encoding
 
-JASP internally encodes column names. In R analysis code, the encoding is transparent -- `dataset` columns are already encoded. Use `jaspBase::decodeColNames()` when displaying names in plot axes/labels. In tests, use `jaspTools:::encodeOptionsAndDataset()` when loading from .jasp files.
+JASP internally encodes column names. In R analysis code, the encoding is transparent -- `dataset` columns are already encoded. Use `jaspBase::decodeColNames()` when displaying names in plot axes/labels.
 
 ---
 
