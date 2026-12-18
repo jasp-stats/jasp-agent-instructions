@@ -4,8 +4,22 @@
 /.claude/
 /.codex/
 /.agents/
+# Agent files that are not deployed, do not commit either
+/AGENTS.override.md
+/CLAUDE.md
+/CLAUDE.local.md
+/codex.toml
+/.mcp.json
+/.vscode/mcp.json
 /.github/copilot-instructions.md
 /.github/instructions/
 /.github/skills/
-/.mcp.json
-/.vscode/mcp.json
+/.github/agents/
+/.github/prompts/
+/.github/workflows/copilot-setup-steps.yml
+/GEMINI.md
+/.gemini/
+/.cursor/
+/.cursorrules
+/.windsurf/
+/.windsurfrules

@@ -42,6 +42,9 @@ git init -q upstream
   touch inst/Description.qml
   echo old > AGENTS.md
   echo old > .claude/CLAUDE.md
+  mkdir -p .github/instructions .github/workflows
+  echo old | tee CLAUDE.md codex.toml > .github/instructions/r.instructions.md
+  touch .github/workflows/unittests.yml
   git add -A
   git commit -qm tracked
   git branch before
@@ -55,12 +58,14 @@ check "nothing is added before the module opts in" clean pulled
 
 (
   cd upstream || exit
-  git rm -rq --cached AGENTS.md .claude
-  rm -rf AGENTS.md .claude
-  cat "$tmp/source/module-files/gitignore" >> .gitignore
+  block=$tmp/source/module-files/gitignore # the commands in README.md
+  git ls-files -ci --exclude-from="$block" | git rm -q --pathspec-from-file=-
+  cat "$block" >> .gitignore
   git add .gitignore
   git commit -qm ignored
 )
+
+check "only the agent files are removed"  test "$(git -C upstream ls-files | tr '\n' ' ')" = ".github/workflows/unittests.yml .gitignore DESCRIPTION inst/Description.qml "
 
 git -C pulled pull -q --ff-only 2>/dev/null
 check "pull deploys"                    deployed pulled
@@ -68,10 +73,10 @@ check "pull leaves status clean"        clean pulled
 check "module text is appended"         grep -q 'Text for jaspTest only' pulled/AGENTS.md
 check "skills for Codex"                test -f pulled/.agents/skills/advisor/SKILL.md
 mkdir -p pulled/.github/instructions
-echo mine | tee pulled/.github/copilot-instructions.md > pulled/.github/instructions/r.instructions.md
+echo mine | tee pulled/CLAUDE.md pulled/.github/copilot-instructions.md > pulled/.github/instructions/r.instructions.md
 sh source/deploy.sh pulled 2>/dev/null
-check "own Copilot files are ignored"   clean pulled
-check "own Copilot files are kept"      grep -qx mine pulled/.github/copilot-instructions.md pulled/.github/instructions/r.instructions.md
+check "own agent files are ignored"     clean pulled
+check "own agent files are kept"        test "$(cat pulled/CLAUDE.md pulled/.github/copilot-instructions.md pulled/.github/instructions/r.instructions.md | grep -cx mine)" = 3
 
 echo local > rebased/local.txt
 git -C rebased add local.txt

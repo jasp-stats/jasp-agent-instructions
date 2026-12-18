@@ -39,11 +39,14 @@ Personal Claude settings belong in `.claude/settings.local.json` in the module, 
 In the module, on a branch:
 
 ```bash
-git rm -r --ignore-unmatch AGENTS.md codex.toml .claude .codex .agents .github/instructions .github/skills .github/copilot-instructions.md .mcp.json .vscode/mcp.json
-cat path/to/jasp-agent-instructions/module-files/gitignore >> .gitignore
+block=path/to/jasp-agent-instructions/module-files/gitignore
+git ls-files -ci --exclude-from=$block | git rm --pathspec-from-file=-
+cat $block >> .gitignore
 ```
 
-Move text that concerns only this module to `modules/<module>/AGENTS.md` here first. The line `# JASP agent files` in `.gitignore` switches deployment on for the module. The block also ignores GitHub Copilot files, which are not deployed, so that nobody commits their own.
+Move text that concerns only this module to `modules/<module>/AGENTS.md` here first. The line `# JASP agent files` in `.gitignore` switches deployment on for the module.
+
+The second line stops committing every file that the block ignores; git prints an error if there is none. The block also lists the files of other tools (Copilot, Gemini, Cursor, Windsurf). They are not deployed, but nobody should commit their own.
 
 ## Prerequisites
 
