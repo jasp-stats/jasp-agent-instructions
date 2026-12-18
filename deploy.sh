@@ -67,6 +67,14 @@ hashes() {
     [ $(wc -l < "$state/hashes") -eq $(wc -l < "$2") ] && paste -d ' ' "$state/hashes" "$2"
 }
 
+# Is $1 a link, or inside a linked folder? What is there belongs to someone else.
+linked() {
+  part=$1
+  until [ -L "$part" ]; do
+    case $part in */*) part=${part%/*} ;; *) return 1 ;; esac
+  done
+}
+
 # Fetch the newest instructions at most once a day. This runs in the background,
 # so the next deployment uses them. Work on another branch is left alone.
 update_source() {
@@ -93,14 +101,15 @@ if [ -n "$enabled" ]; then
 fi
 hashes "$stage" "$state/wanted" > "$state/new" || fail "could not read the new files"
 cut -d ' ' -f 2- "$state/new" "$manifest" > "$state/unsorted" && sort -u "$state/unsorted" > "$state/paths" || fail "could not list the files"
-: > "$state/present"
-: > "$state/other" # a link or folder where a file should go counts as a local change
 while IFS= read -r path; do
-  if [ -L "$path" ] || [ -d "$path" ]; then echo "other $path" >> "$state/other"
-  elif [ -e "$path" ]; then echo "$path" >> "$state/present"
-  fi || fail "cannot write to $state"
-done < "$state/paths"
-hashes "$top" "$state/present" > "$state/current" && cat "$state/other" >> "$state/current" || fail "could not read the present files"
+  if linked "$path" || { [ -e "$path" ] && [ ! -f "$path" ]; }; then echo "other $path"
+  elif [ -f "$path" ]; then echo "file $path"
+  else echo "none $path"
+  fi
+done < "$state/paths" > "$state/seen"
+[ $(wc -l < "$state/seen") -eq $(wc -l < "$state/paths") ] || fail "could not look at the present files"
+sed -n 's/^file //p' "$state/seen" > "$state/present" && hashes "$top" "$state/present" > "$state/current" &&
+  sed -n '/^other /p' "$state/seen" >> "$state/current" || fail "could not read the present files"
 git ls-files > "$state/tracked" || fail "git ls-files failed"
 
 # Decide per file: "<action> <hash afterwards> <hash before> <path>". Only a

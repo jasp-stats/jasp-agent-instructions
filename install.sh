@@ -22,11 +22,11 @@ add_hooks() {
     file=$1/$hook
     if [ ! -f "$file" ]; then
       echo '#!/bin/sh' > "$file" || return 1
-    elif grep -q "$tag\$" "$file"; then # at its old place, an "exit" may follow
-      while IFS= read -r text || [ -n "$text" ]; do
-        case $text in *"$tag") text=$line ;; esac
+    elif grep -q "$tag" "$file"; then # at its old place, an "exit" may follow
+      new=$(while IFS= read -r text || [ -n "$text" ]; do
+        case $text in *"$tag"*) text=$line ;; esac
         printf '%s\n' "$text"
-      done < "$file" > "$file.new" && cat "$file.new" > "$file" && rm "$file.new" || return 1
+      done < "$file") && printf '%s\n' "$new" > "$file" || return 1
       continue
     else
       echo "skipped $file: another hook is there. Add this line to it: $line" >&2
@@ -58,7 +58,8 @@ fi
 
 for folder; do
   for module in "$folder" "$folder"/*/; do
-    [ -f "$module/inst/Description.qml" ] && [ -e "$module/.git" ] || continue
+    [ -f "$module/inst/Description.qml" ] || continue
+    inside=$(cd "$module" && git rev-parse --show-prefix 2>/dev/null) && [ -z "$inside" ] || continue # no clone
     hookspath=$(cd "$module" && git config core.hooksPath)
     if [ -n "$hookspath" ]; then
       other_hooks "$module" "$hookspath"

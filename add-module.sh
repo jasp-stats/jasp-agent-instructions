@@ -40,5 +40,7 @@ append "$files/gitignore" .gitignore
 append "$files/Rbuildignore" .Rbuildignore
 append "$files/AGENTS.md" AGENTS.md
 git commit -q -m "chore: ignore agent files" || stop "could not commit"
+# Write them again with the line endings that git uses here.
+rm .gitignore .Rbuildignore AGENTS.md && git checkout -q HEAD -- .gitignore .Rbuildignore AGENTS.md
 
 git log --oneline --stat -2

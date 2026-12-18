@@ -64,8 +64,7 @@ check "conversion needs a branch of its own" sh -c '! sh source/add-module.sh up
   git checkout -q -b convert
   git config core.autocrlf true && git config core.safecrlf true
   sh ../source/add-module.sh >/dev/null
-  git config core.autocrlf false && git config --unset core.safecrlf
-  echo 'Text for jaspTest only.' >> AGENTS.md
+  printf 'Text for jaspTest only.\r\n' >> AGENTS.md
   git commit -qam note
   git checkout -q master
   git merge -q convert
@@ -175,6 +174,24 @@ check "folder in place of a file is kept" grep -qx mine cloned/AGENTS.override.m
 check "and reported"                    grep -q 'kept locally changed:.* AGENTS.override.md' message
 rm -r cloned/AGENTS.override.md
 
+# Files behind a linked folder are not ours, whatever they contain.
+deploy cloned
+mv cloned/.claude elsewhere
+ln -s "$tmp/elsewhere" cloned/.claude 2>/dev/null
+[ -L cloned/.claude ] || { rm -rf cloned/.claude; cmd //c "mklink /J cloned\\.claude elsewhere" >/dev/null; } # Windows
+check "linked folder is there"          test -L cloned/.claude
+linked=$(find elsewhere -type f -exec cat {} + | git hash-object --stdin)
+echo 'Third table rule.' >> source/.claude/rules/jasp-tables.md
+git -C source add -A
+deploy cloned
+mv cloned/.gitignore ignores
+deploy cloned
+mv ignores cloned/.gitignore
+check "files in a linked folder are left alone" test "$(find elsewhere -type f -exec cat {} + | git hash-object --stdin)" = "$linked"
+rm cloned/.claude 2>/dev/null || cmd //c "rmdir cloned\\.claude"
+mv elsewhere cloned/.claude
+deploy cloned
+
 rm cloned/.claude/rules/r-instructions.md
 deploy cloned
 check "deleted copy comes back updated" grep -q 'New rule' cloned/.claude/rules/r-instructions.md
@@ -224,15 +241,20 @@ check "install covers existing clones"  deployed old-clones/jaspOld
 check "another hook is not overwritten" test "$(cat old-clones/jaspOld/.git/hooks/post-merge)" = '#!/bin/sh'
 check "another hook is reported"        grep -q 'another hook is there' message
 echo 'exit 0' >> old-clones/jaspOld/.git/hooks/post-checkout
-mkdir -p old-clones/export/inst
+hook=$(sed 's|/source/|/old source/|g' old-clones/jaspOld/.git/hooks/post-checkout) # as after an edit on Windows
+printf '%s\n' "$hook" | awk '{ printf "%s\r\n", $0 }' > old-clones/jaspOld/.git/hooks/post-checkout
+echo draft > old-clones/jaspOld/.git/hooks/post-checkout.new
+mkdir -p old-clones/export/inst old-clones/export/.git
 touch old-clones/export/inst/Description.qml
 git init -q --template= old-clones
 sh source/install.sh --no-template old-clones > /dev/null 2>&1
-check "own line in our hook survives"   test "$(tail -n 1 old-clones/jaspOld/.git/hooks/post-checkout)" = 'exit 0'
-check "our line is there once"          test "$(grep -c '# jasp-agent-instructions$' old-clones/jaspOld/.git/hooks/post-checkout)" = 1
+check "own line in our hook survives"   test "$(tail -n 1 old-clones/jaspOld/.git/hooks/post-checkout | tr -d '\r')" = 'exit 0'
+check "our line is there once"          test "$(grep -c '# jasp-agent-instructions' old-clones/jaspOld/.git/hooks/post-checkout)" = 1
+check "and points to this folder"       sh -c '! grep -q "old source" old-clones/jaspOld/.git/hooks/post-checkout'
 rm old-clones/jaspOld/AGENTS.override.md
 git -C old-clones/jaspOld checkout -q -b again 2>/dev/null
 check "and still runs"                  deployed old-clones/jaspOld
+check "a draft next to it survives"     grep -qx draft old-clones/jaspOld/.git/hooks/post-checkout.new
 check "a folder that is no clone gets no hooks" absent old-clones/.git/hooks
 check "nor does it get files"           absent old-clones/export/hooks
 git -C old-clones/jaspOld config core.hooksPath .hooks
