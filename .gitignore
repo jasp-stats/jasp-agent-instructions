@@ -1,5 +1,0 @@
-# Logs written by the advisor skill
-.claude/logs/
-
-# Python bytecode from the agent-side scripts
-__pycache__/
