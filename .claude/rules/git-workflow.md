@@ -1,5 +1,4 @@
 ---
-description: "Git workflow: commit style, branch strategy, PR guidelines, safety rules"
 paths:
   - "**"
 ---

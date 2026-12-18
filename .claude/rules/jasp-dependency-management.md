@@ -1,5 +1,4 @@
 ---
-description: "dependOn mechanics, inheritance, vectors, per-value deps, sentinel pattern"
 paths:
   - "**/R/*.R"
 ---

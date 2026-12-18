@@ -37,12 +37,11 @@ git -C source commit -qm source
 git init -q upstream
 (
   cd upstream || exit
-  mkdir -p inst .claude .github
+  mkdir -p inst .claude
   echo 'Package: jaspTest' > DESCRIPTION
   touch inst/Description.qml
   echo old > AGENTS.md
   echo old > .claude/CLAUDE.md
-  echo short > .github/copilot-instructions.md
   git add -A
   git commit -qm tracked
   git branch before
@@ -67,11 +66,7 @@ git -C pulled pull -q --ff-only 2>/dev/null
 check "pull deploys"                    deployed pulled
 check "pull leaves status clean"        clean pulled
 check "module text is appended"         grep -q 'Text for jaspTest only' pulled/AGENTS.md
-check "committed Copilot file is kept"  grep -qx short pulled/.github/copilot-instructions.md
-check "Copilot rule has applyTo"        grep -qx 'applyTo: "\*\*/R/\*.R,\*\*/inst/qml/\*.qml"' pulled/.github/instructions/jasp-module-architecture.instructions.md
-check "Copilot rule without paths"      grep -qx 'applyTo: "\*\*"' pulled/.github/instructions/math-and-literature-tools.instructions.md
-check "Copilot rule keeps its text"     grep -q '^# R Instructions' pulled/.github/instructions/r.instructions.md
-check "skills for Codex and Copilot"    test -f pulled/.agents/skills/advisor/SKILL.md -a -f pulled/.github/skills/advisor/SKILL.md
+check "skills for Codex"                test -f pulled/.agents/skills/advisor/SKILL.md
 
 echo local > rebased/local.txt
 git -C rebased add local.txt

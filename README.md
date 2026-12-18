@@ -1,6 +1,6 @@
 # JASP Agent Instructions
 
-Shared instructions for AI coding assistants (Claude Code, OpenAI Codex CLI, GitHub Copilot) working on JASP modules.
+Shared instructions for AI coding assistants (Claude Code, OpenAI Codex CLI) working on JASP modules.
 
 The modules do not contain these files. Git hooks copy them into each checkout of a module, where they are git-ignored.
 
@@ -29,8 +29,7 @@ Where no hooks run, such as containers and cloud agents, run `sh jasp-agent-inst
 | --------- | ------------------ | ------- |
 | `AGENTS.md`, followed by `modules/<module>/AGENTS.md` if there is one | `AGENTS.md` | all |
 | `.claude/` | `.claude/` (`CLAUDE.md` imports `AGENTS.md`) | Claude Code; rules and R scripts by all |
-| `.claude/skills/` | also `.agents/skills/`, `.github/skills/` | Codex, Copilot |
-| `.claude/rules/*.md` | also `.github/instructions/*.instructions.md` | Copilot |
+| `.claude/skills/` | also `.agents/skills/` | Codex |
 | `.codex/` | `.codex/` | Codex |
 
 Personal Claude settings belong in `.claude/settings.local.json` in the module, which is never deployed.
@@ -40,12 +39,11 @@ Personal Claude settings belong in `.claude/settings.local.json` in the module, 
 In the module, on a branch:
 
 ```bash
-git rm -r --ignore-unmatch AGENTS.md codex.toml .claude .codex .agents .github/instructions .mcp.json .vscode/mcp.json
+git rm -r --ignore-unmatch AGENTS.md codex.toml .claude .codex .agents .github/instructions .github/skills .github/copilot-instructions.md .mcp.json .vscode/mcp.json
 cat path/to/jasp-agent-instructions/module-files/gitignore >> .gitignore
-cp path/to/jasp-agent-instructions/module-files/copilot-instructions.md .github/
 ```
 
-Move text that concerns only this module to `modules/<module>/AGENTS.md` here first. The line `# JASP agent files` in `.gitignore` switches deployment on for the module. `.github/copilot-instructions.md` stays committed, because Copilot on github.com runs no hooks.
+Move text that concerns only this module to `modules/<module>/AGENTS.md` here first. The line `# JASP agent files` in `.gitignore` switches deployment on for the module.
 
 ## Prerequisites
 
@@ -88,7 +86,7 @@ Rscript --no-init-file -e 'source(".claude/r-preamble.R"); agentTestAll()'
 ## Changing the Instructions
 
 - Each text exists once. Edit `AGENTS.md`, `.claude/rules/` or `.claude/skills/`; the other copies are generated.
-- A rule starts with `description:` and, if it concerns only some files, a `paths:` list. Link new rules in `AGENTS.md`.
+- A rule that concerns only some files starts with a `paths:` list. Link new rules in `AGENTS.md`.
 - `deploy.sh` deploys committed and staged files, so `git add` is enough to try a change in a module.
 - Run `sh test-deploy.sh` after changing `deploy.sh` or `install.sh`.
 

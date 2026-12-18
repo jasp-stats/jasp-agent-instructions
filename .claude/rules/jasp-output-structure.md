@@ -1,5 +1,4 @@
 ---
-description: "Reading and testing serialized output from runAnalysis (containers, tables, plots, state)"
 paths:
   - "**/tests/testthat/*.R"
   - "**/R/*.R"

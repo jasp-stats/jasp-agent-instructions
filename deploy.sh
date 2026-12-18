@@ -12,7 +12,6 @@
 # earlier are removed again.
 
 marker='# JASP agent files'
-roots='AGENTS.md .claude .codex .agents .github'
 
 say() { echo "jasp-agent-instructions: $*" >&2; }
 
@@ -40,34 +39,11 @@ build_stage() {
 
 ## Agent Files
 
-\`AGENTS.md\`, \`.claude/\`, \`.codex/\`, \`.agents/\`, \`.github/instructions/\` and \`.github/skills/\` are git-ignored copies. Never edit or commit them here. Change the source in \`$src\` (jasp-stats/jasp-agent-instructions); text for this module only goes to \`modules/$module/AGENTS.md\` there.
+\`AGENTS.md\`, \`.claude/\`, \`.codex/\` and \`.agents/\` are git-ignored copies. Never edit or commit them here. Change the source in \`$src\` (jasp-stats/jasp-agent-instructions); text for this module only goes to \`modules/$module/AGENTS.md\` there.
 EOF
 
-  mkdir -p "$stage/.agents" "$stage/.github/instructions"
-  cp -R "$stage/.claude/skills" "$stage/.agents/skills"
-  cp -R "$stage/.claude/skills" "$stage/.github/skills"
-
-  # Copilot: "paths:" list -> "applyTo:" string, and its own file name.
-  awk -v dir="$stage/.github/instructions/" '
-    function header() {
-      print "---\napplyTo: \"" (globs == "" ? "**" : globs) "\"" > out
-      if (description != "") print description > out
-      print "---" > out
-    }
-    FNR == 1 {
-      if (out != "") close(out)
-      name = FILENAME; sub(/.*\//, "", name); sub(/(-instructions)?\.md$/, "", name)
-      out = dir name ".instructions.md"
-      globs = description = ""; front = /^---/
-      if (front) next
-      header()
-    }
-    front && /^---/          { front = 0; header(); next }
-    front && /^description:/ { description = $0; next }
-    front && /^ *- /         { gsub(/^ *- *"?|"? *$/, ""); globs = globs (globs == "" ? "" : ",") $0; next }
-    front                    { next }
-                             { print > out }
-  ' "$stage"/.claude/rules/*.md
+  mkdir -p "$stage/.agents"
+  cp -R "$stage/.claude/skills" "$stage/.agents/skills" # Codex
 }
 
 # Fetch the newest instructions at most once a day. This runs in the background,
@@ -101,7 +77,8 @@ fi
 cut -d' ' -f2- "$state/new" "$manifest" | sort -u | while IFS= read -r path; do
   [ -f "$path" ] && echo "$path"
 done | hashes "$top" > "$state/current"
-git ls-files $roots > "$state/tracked"
+# Top folders of all these paths, so that files from older deployments count too.
+git ls-files $(cut -d' ' -f2- "$state/new" "$manifest" | sed 's|/.*||' | sort -u) > "$state/tracked"
 
 # Decide per file. Only a missing file, or one that is unchanged since it was
 # deployed, is written or removed; tracked files are left to git.

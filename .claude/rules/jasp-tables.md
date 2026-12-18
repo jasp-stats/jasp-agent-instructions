@@ -1,5 +1,4 @@
 ---
-description: "Table lifecycle, columns, rows, footnotes, error display in jaspResults"
 paths:
   - "**/R/*.R"
 ---

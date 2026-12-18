@@ -1,5 +1,4 @@
 ---
-description: "createJaspState caching, model fit patterns, metadata state, dynamic containers"
 paths:
   - "**/R/*.R"
 ---

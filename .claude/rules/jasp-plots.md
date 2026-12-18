@@ -1,5 +1,4 @@
 ---
-description: "Plot lifecycle, composite plots, subgroup/facet patterns in jaspResults"
 paths:
   - "**/R/*.R"
 ---

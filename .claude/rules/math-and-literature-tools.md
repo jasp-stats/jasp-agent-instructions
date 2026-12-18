@@ -1,7 +1,3 @@
----
-description: "StatsVault literature search, Wolfram/Mathematica, and the Python symbolic/arbitrary-precision stack"
----
-
 # Math & Literature Tools
 
 Machine-level tools for symbolic derivation, independent numerical validation, and
