@@ -62,10 +62,11 @@ JASP runs the module that is installed in JASP, not your working tree.
 1. Install the module into an R library that also has its dependencies, with the
    R version that JASP uses: `renv::install(".", prompt = FALSE)` installs it
    into the project library, `renv::paths$library()`.
-2. Load it from there. This replaces the developer module that is loaded. It
-   also uninstalls the version of this module that the user installed in JASP,
-   if there is one, and changes the settings under *Preferences > Advanced*.
-   Unloading brings neither back. In the user's JASP, say so before you ask.
+2. Load it from there. This replaces the developer module that is loaded, and
+   can remove the analyses of that module. It also uninstalls the version of
+   this module that the user installed in JASP, if there is one, and changes the
+   settings under *Preferences > Advanced*. Unloading brings none of this back.
+   In the user's JASP, say so before you ask.
    - Development build: switch on *Preferences > Advanced > Developer mode*, then
      call `module_installDeveloper` with
      `{"libPath": "<absolute library path>", "moduleName": "<module>"}` and read
@@ -84,11 +85,11 @@ Then check that JASP has your version. `modules_list` titles a developer module
 
 | Step | Call |
 |------|------|
-| Load data, before you create an analysis | `data_load` with `{"path": "<absolute path>", "delimiter": ","}`, then `data_info` for columns and types. If `status` is `running`, first repeat `data_load_status` with `{"jobId": <id>}` until it is done |
+| Load data, before you create an analysis | `data_load` with `{"path": "<absolute path>", "delimiter": ","}`, then `data_info` for columns and types. If `status` is `accepted` or `running`, first repeat `data_load_status` with `{"jobId": <id>}` until it is done |
 | Find the analysis | `modules_list` |
 | Create it | `analysis_create` with `{"module": "jaspTTests", "analysis": "TTestIndependentSamples"}` returns `analysisId`, `options` and `optionMeta` |
-| Set options and run | `analysis_run` with `{"analysisId": <id>, "options": {...}, "timeoutMs": 120000}` returns tables, plots and errors |
-| Wait longer | `analysis_results` with `{"analysisId": <id>, "timeoutMs": 120000}`, as long as the status is `empty` or `running`. Calling `analysis_run` again would start over |
+| Set options and run | `analysis_run` with `{"analysisId": <id>, "options": {...}, "timeoutMs": 45000}` returns tables, plots and errors |
+| Wait longer | `analysis_results` with `{"analysisId": <id>, "timeoutMs": 45000}`, as long as the status is `empty` or `running`. Calling `analysis_run` again would start over |
 
 - **Load data only into an empty JASP.** With data open, `data_load` of a `.jasp`
   file (in releases: of any file) opens a second JASP window, never finishes, and
@@ -100,7 +101,7 @@ Then check that JASP has your version. `modules_list` titles a developer module
 - A list of column names is enough for a variable option: `"dependent": ["x"]`.
   Where an option allows several column types, choose one with
   `{"value": ["x"], "types": ["ordinal"]}`. A type that the option does not allow
-  is replaced without a message. `optionMeta.<option>.instruction` names them.
+  is replaced without a message. `optionMeta.<option>.allowedTypes` lists them.
 - Set the variables in one `analysis_run` and model terms built from them in the
   next.
 - Check every answer at three places: the JSON-RPC `error` (the HTTP status is
@@ -118,8 +119,8 @@ Then check that JASP has your version. `modules_list` titles a developer module
 - Your own instance: stop it, and check that its `JASPEngine` processes are gone
   too.
 - The user's JASP: with their yes, remove your analyses (`analysis_remove`) and
-  unload the developer module (`module_uninstallDeveloper`) where these calls
-  exist. List what is still open.
+  unload the developer module (`module_uninstallDeveloper`, which can remove all
+  analyses of that module) where these calls exist. List what is still open.
 - Report the JASP version, how the module was loaded, the options you set and
   what came back. RPC does not show how the form looks: ask the user to look and
   give the exact steps.

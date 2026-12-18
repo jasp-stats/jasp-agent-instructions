@@ -47,7 +47,7 @@ On a new branch from the module's default branch:
 sh path/to/jasp-agent-instructions/add-module.sh path/to/module
 ```
 
-This needs a checkout without local changes and without an ignored `AGENTS.md` of your own. It makes two commits: the first removes the agent files that the module has committed, the second ignores them, excludes them from the R package and adds an `AGENTS.md` for the module's own notes. If the removed files say something that holds only for this module, add it to the new `AGENTS.md`.
+This needs a checkout without local changes and without an ignored `AGENTS.md` of your own. It makes up to two commits: the first removes the agent files that the module has committed, if any, the second ignores them, excludes them from the R package and adds an `AGENTS.md` for the module's own notes. If the removed files say something that holds only for this module, add it to the new `AGENTS.md`.
 
 - The line `# JASP agent files: ...` in `.gitignore` switches deployment on. `module-files/gitignore` is the only list of these files. It also has the files of other tools (Copilot, Gemini, Cursor, Windsurf), which are not deployed but should not be committed either.
 - An open pull request that changes agent files conflicts with the first commit, or silently adds new ones. Move its changes here, and check the merged branch: `git ls-files -ci --exclude-standard` must not list agent files.
@@ -59,6 +59,7 @@ For AI agents to function properly with JASP modules, ensure the following:
 ### System PATH Requirements
 
 - **Rscript**: Must be accessible from PATH; agents call R directly
+- **renv**: Must be in your personal R library. Version 1.2.3 does not work: `renv::restore()` stops with "dependency failed"
 - **qml**: Qt's qml tools (specifically `qmllint`) must be on PATH for QML validation and linting
 
 ### R Setup

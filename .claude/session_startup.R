@@ -14,6 +14,10 @@ if (.Platform$OS.type == "windows") {
   Sys.setlocale("LC_ALL", "C.UTF-8")
 }
 
+if (packageVersion("renv") == "1.2.3") {
+  stop("renv 1.2.3 cannot restore the renv.lock of a JASP module. Ask the user to run install.packages(\"renv\").")
+}
+
 # Without renv::load(), everything below goes into the personal library.
 # renv::restore() first so lockfile-pinned versions win for shared deps,
 # then the module + jaspTools.

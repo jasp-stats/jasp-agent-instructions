@@ -17,20 +17,17 @@ Run via Rscript. Every call is a fresh process, so source the preamble first:
 Rscript --no-init-file -e 'source(".claude/r-preamble.R"); agentTestAll()'
 ```
 
-In the JASP container, set up jaspTools from the jasp-desktop that is there:
+In the JASP container, set up jaspTools once from the jasp-desktop that is there, then use the command above:
 
 ```bash
 Rscript --no-init-file -e '
   renv::load()
   library(jaspTools)
-  setupJaspTools(pathJaspDesktop="/opt/jasp-desktop", installJaspModules=FALSE, installJaspCorePkgs=FALSE, quiet=TRUE, force=TRUE)
-  setPkgOption("module.dirs", ".")
-  setPkgOption("reinstall.modules", FALSE)
-  agentTestAll()
+  setupJaspTools(pathJaspDesktop = "/opt/jasp-desktop", installJaspModules = FALSE, installJaspCorePkgs = FALSE)
 '
 ```
 
-The R calls below go inside that `-e` expression.
+The R calls below go inside the `-e` expression, after the preamble.
 
 **Agent-optimized** (preferred -- compact output, returns queryable result object):
 
