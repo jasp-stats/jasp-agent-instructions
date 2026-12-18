@@ -36,17 +36,20 @@ Personal Claude settings belong in `.claude/settings.local.json` in the module, 
 
 ## Adding a module
 
-In the module, on a branch:
+In the module, on a branch, first remove the committed agent files, then ignore them:
 
 ```bash
 block=path/to/jasp-agent-instructions/module-files/gitignore
 git ls-files -ci --exclude-from=$block | git rm --pathspec-from-file=-
+git commit -m "chore: remove agent files"
 cat $block >> .gitignore
+git add .gitignore
+git commit -m "chore: ignore agent files"
 ```
 
 Move text that concerns only this module to `modules/<module>/AGENTS.md` here first. The line `# JASP agent files` in `.gitignore` switches deployment on for the module.
 
-The second line stops committing every file that the block ignores; git prints an error if there is none. The block also lists the files of other tools (Copilot, Gemini, Cursor, Windsurf). They are not deployed, but nobody should commit their own.
+The block is the only list of these files. A module without any needs only the second commit. The block also lists the files of other tools (Copilot, Gemini, Cursor, Windsurf). They are not deployed, but nobody should commit their own.
 
 ## Prerequisites
 

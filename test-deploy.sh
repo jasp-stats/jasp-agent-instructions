@@ -60,6 +60,7 @@ check "nothing is added before the module opts in" clean pulled
   cd upstream || exit
   block=$tmp/source/module-files/gitignore # the commands in README.md
   git ls-files -ci --exclude-from="$block" | git rm -q --pathspec-from-file=-
+  git commit -qm removed
   cat "$block" >> .gitignore
   git add .gitignore
   git commit -qm ignored
