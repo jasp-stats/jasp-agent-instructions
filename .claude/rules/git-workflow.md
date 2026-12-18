@@ -87,8 +87,12 @@ EOF
 
 ## Pre-Commit Requirements
 
-Before every commit, ensure:
-- ✅ All tests pass (`jaspTools::agentTestAll()`)
+Before every commit, go through this list:
+- ✅ The change is finished. Name anything left over in the final message, with what blocks it (a maintainer decision, a hard failure, a missing permission)
+- ✅ All tests ran and pass (`jaspTools::agentTestAll()`); report the real results
+- ✅ Failures are fixed in the source, never by weakening an expectation or refreshing a snapshot
+- ✅ R code, QML and translations are consistent
+- ✅ You are on a feature branch, not `master`
 - ✅ No unintended files staged (.env, credentials, etc.)
 - ✅ Commit message is concise and descriptive
 - ✅ Changes are focused and related

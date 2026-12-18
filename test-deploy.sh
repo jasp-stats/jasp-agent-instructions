@@ -67,6 +67,11 @@ check "pull deploys"                    deployed pulled
 check "pull leaves status clean"        clean pulled
 check "module text is appended"         grep -q 'Text for jaspTest only' pulled/AGENTS.md
 check "skills for Codex"                test -f pulled/.agents/skills/advisor/SKILL.md
+mkdir -p pulled/.github/instructions
+echo mine | tee pulled/.github/copilot-instructions.md > pulled/.github/instructions/r.instructions.md
+sh source/deploy.sh pulled 2>/dev/null
+check "own Copilot files are ignored"   clean pulled
+check "own Copilot files are kept"      grep -qx mine pulled/.github/copilot-instructions.md pulled/.github/instructions/r.instructions.md
 
 echo local > rebased/local.txt
 git -C rebased add local.txt

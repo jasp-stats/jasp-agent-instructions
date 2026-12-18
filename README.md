@@ -43,7 +43,7 @@ git rm -r --ignore-unmatch AGENTS.md codex.toml .claude .codex .agents .github/i
 cat path/to/jasp-agent-instructions/module-files/gitignore >> .gitignore
 ```
 
-Move text that concerns only this module to `modules/<module>/AGENTS.md` here first. The line `# JASP agent files` in `.gitignore` switches deployment on for the module.
+Move text that concerns only this module to `modules/<module>/AGENTS.md` here first. The line `# JASP agent files` in `.gitignore` switches deployment on for the module. The block also ignores GitHub Copilot files, which are not deployed, so that nobody commits their own.
 
 ## Prerequisites
 
@@ -52,7 +52,7 @@ For AI agents to function properly with JASP modules, ensure the following:
 ### System PATH Requirements
 
 - **Rscript**: Must be accessible from PATH; agents call R directly
-- **python**: Required by the Claude Code Stop hooks and the advisor skill
+- **python**: Required by the advisor skill
 - **qml**: Qt's qml tools (specifically `qmllint`) must be on PATH for QML validation and linting
 
 ### R Setup
@@ -80,11 +80,11 @@ Rscript --no-init-file -e 'source(".claude/r-preamble.R"); agentTestAll()'
 
 ## Safety Features
 
-- `.claude/hooks/block-test-edits.js` stops Claude from editing files under `tests/`. `.claude/settings.json` also runs two `Stop` hooks, see `.claude/CLAUDE.md`.
 - `.codex/rules/default.rules` gates shell commands in Codex, for example forbidding `git push --force`.
 
 ## Changing the Instructions
 
+- Only instructions and workflows that everyone should follow belong here. Claude Code hooks are a personal choice: keep them in your own `~/.claude/settings.json`.
 - Each text exists once. Edit `AGENTS.md`, `.claude/rules/` or `.claude/skills/`; the other copies are generated.
 - A rule that concerns only some files starts with a `paths:` list. Link new rules in `AGENTS.md`.
 - `deploy.sh` deploys committed and staged files, so `git add` is enough to try a change in a module.

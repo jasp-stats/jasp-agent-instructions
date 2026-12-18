@@ -250,6 +250,7 @@ After `runAnalysis()`, check:
 
 - **ALWAYS work on feature branches** -- never commit directly to `master`
 - **NEVER push/create PRs/merge without explicit human approval**
+- Before every commit, go through the Pre-Commit Requirements in [git-workflow.md](.claude/rules/git-workflow.md)
 - Commit locally freely, but wait for approval before pushing to remote
 
 ## Common Tasks
