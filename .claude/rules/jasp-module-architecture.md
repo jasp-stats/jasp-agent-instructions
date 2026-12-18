@@ -253,6 +253,8 @@ Analysis {
 }
 ```
 
+With `hasWrappers: true` in the `Description`, JASP calls `MyAnalysisInternal()`, and `MyAnalysis()` is the wrapper for R syntax. Export both.
+
 ### NAMESPACE
 
 Every analysis entry point must be exported:

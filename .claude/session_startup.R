@@ -14,8 +14,10 @@ if (.Platform$OS.type == "windows") {
   Sys.setlocale("LC_ALL", "C.UTF-8")
 }
 
+# Without renv::load(), everything below goes into the personal library.
 # renv::restore() first so lockfile-pinned versions win for shared deps,
 # then the module + jaspTools.
+renv::load()
 renv::restore(prompt = FALSE)
 renv::install(c(".", "jasp-stats/jaspTools"), prompt = FALSE)
 library(jaspTools)

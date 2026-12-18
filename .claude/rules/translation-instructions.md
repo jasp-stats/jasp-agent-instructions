@@ -41,10 +41,11 @@ label <- gettextf("%s%% CI for Mean Difference", 100 * alpha)
 
 ### Use `ngettext()` for plurals:
 ```r
-msg <- ngettext(n,
-                "One observation removed",
-                "%d observations removed",
-                domain = "R-<moduleName>")
+msg <- sprintf(ngettext(n,
+                        "%d observation removed",
+                        "%d observations removed",
+                        domain = "R-<moduleName>"),
+               n)
 ```
 
 ### Column overtitles with dynamic content:

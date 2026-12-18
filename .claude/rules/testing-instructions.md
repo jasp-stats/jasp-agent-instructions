@@ -17,8 +17,7 @@ Run via Rscript. Every call is a fresh process, so source the preamble first:
 Rscript --no-init-file -e 'source(".claude/r-preamble.R"); agentTestAll()'
 ```
 
-In the JASP container, `setupJaspTools()` needs explicit paths instead of the
-preamble defaults:
+In the JASP container, set up jaspTools from the jasp-desktop that is there:
 
 ```bash
 Rscript --no-init-file -e '
@@ -69,7 +68,7 @@ Each test file in `tests/testthat/` corresponds to an R analysis file:
 
 - `test-penalizedmetaanalysis.R` -> `R/penalizedmetaanalysis.R`
 - Test file name pattern: `test-<analysisname>.R`
-- Analysis names for `agentTestAnalysis()` come from NAMESPACE exports (PascalCase)
+- Analysis names for `agentTestAnalysis()` are the `func` values in `inst/Description.qml`, without `Internal`
 
 ## 4) Writing Tests
 
@@ -104,7 +103,7 @@ test_that("Plot name matches", {
 ### Loading from .jasp files
 
 ```r
-jaspFile <- jaspTools::examplePath("Example Name.jasp", source = "library") # or "verified", "other"
+jaspFile <- jaspTools::examplePath("Example Name.jasp", source = "library") # or "verified", "other"; needs jaspTools after 0.21.0
 set.seed(1)
 results  <- jaspTools::runAnalysisFromJaspFile(jaspFile, analysis = 1, view = FALSE)
 ```
@@ -154,7 +153,7 @@ Run `agentTestAll()` to establish baseline -- all tests should pass.
 
 ### After making code changes
 
-1. Reinstall the module: `renv::install(".", prompt = FALSE)`
+1. Reinstall the module, with the preamble sourced: `renv::install(".", prompt = FALSE)`
 2. Run `agentTestAnalysis("AnalysisName")` for quick iteration on the affected analysis
 3. Once the specific tests pass, run `agentTestAll()` to check for regressions
 

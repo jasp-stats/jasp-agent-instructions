@@ -57,7 +57,13 @@ Restores renv, installs the module and jaspTools, sets `module.dirs`.
 
 ### After Code Changes
 
-Reinstall the module with `renv::install(".", prompt = FALSE)`, then run the analysis or test. Do not use `devtools::load_all()`: with jaspBase 0.20.6 or later, every analysis then fails with "Cannot create QML Form".
+Reinstall the module, then run the analysis or test:
+
+```bash
+Rscript --no-init-file -e 'source(".claude/r-preamble.R"); renv::install(".", prompt = FALSE); agentTestAnalysis("AnalysisName")'
+```
+
+Without the preamble, `renv::install()` writes to the user's personal library. Do not use `devtools::load_all()`: with jaspBase 0.20.6 or later, every analysis then fails with "Cannot create QML Form".
 
 ### Running Tests
 
@@ -100,7 +106,7 @@ testAnalysis("AnalysisName")
 - Tests take 300+ seconds to complete -- **NEVER CANCEL**
 - Run `agentTestAll()` at session start to verify baseline, and after all fixes
 - Use `agentTestAnalysis("Name")` for quick iteration on specific analyses
-- Analysis names are PascalCase exports from NAMESPACE
+- Analysis names are the `func` values in `inst/Description.qml`, without `Internal`
 - Some tests skip on certain platforms (e.g., Windows) -- expected
 - Some stderr noise (ggplot messages, tryCatch errors) may leak through -- expected and minor
 - **Long runs:** `agentTestAll()` takes 180-300+ seconds. Never cancel it; see [testing-instructions.md](.claude/rules/testing-instructions.md)
@@ -124,7 +130,7 @@ set.seed(1)
 results  <- jaspTools::runAnalysisFromJaspFile(jaspFile, analysis = 1, view = FALSE)
 ```
 
-`analysis` is the position or name of the analysis in the file. `jaspTools::examplePath("Name.jasp", source = "library")` finds the examples in `inst/examples/`; `source = "verified"` and `"other"` find those in `tests/testthat/jaspfiles/`.
+`analysis` is the position or name of the analysis in the file. `jaspTools::examplePath("Name.jasp", source = "library")` finds the examples in `inst/examples/`; `source = "verified"` and `"other"` find those in `tests/testthat/jaspfiles/` (jaspTools after 0.21.0; otherwise give the path).
 
 This needs jaspBase 0.20.6 or later. If `renv.lock` pins an older one, do not upgrade it for this. Use:
 ```r
@@ -137,6 +143,8 @@ results    <- jaspTools::runAnalysis(attr(options, "analysisName"), dataset, opt
 ```
 
 Unlike `runAnalysisFromJaspFile()`, this does not apply `inst/Upgrades.qml`. With a file from an older module version, renamed options are then ignored with only a warning, and output can be missing although the status is `complete`. Rename those options by hand first.
+
+Both ways load only the first dataset of the file. An analysis that uses another one needs [JASP itself](.claude/skills/test-in-jasp/SKILL.md).
 
 **NEVER instantiate jaspResults C++ objects directly** (e.g., `jaspResultsClass$new()`, `create_cpp_jaspResults()`, `jaspBase:::initJaspResults()`). These require JASP Desktop C++ initialization unavailable in headless R sessions. They crash with `Rcpp::not_initialized` or `Expecting an external pointer`. Always use `jaspTools::runAnalysis()` or `agentTestAll()` which handle initialization internally.
 
@@ -151,8 +159,7 @@ After `runAnalysis()`, check:
 
 ### Finding Analysis Names
 
-1. Check roxygen documentation in R files (if available)
-2. Parse `NAMESPACE` for `export()` directives
+`func` in `inst/Description.qml` is the name of each analysis. With `hasWrappers: true` there, JASP calls `<func>Internal`. That is the analysis to edit; `<func>` is its wrapper for R syntax. jaspTools takes `<func>` in both cases.
 
 ### Test Snapshots
 
@@ -166,7 +173,7 @@ After `runAnalysis()`, check:
 ├── R/                           # Backend R analysis functions
 ├── inst/
 │   ├── qml/                     # QML interface definitions
-│   ├── Descriptions/            # Analysis descriptions (Description.qml)
+│   ├── Description.qml          # Title, R function and QML form of each analysis
 │   ├── examples/                # Example .jasp files of the Data Library
 │   ├── help/                    # Markdown help files
 │   └── Upgrades.qml             # Version upgrade mappings
@@ -205,7 +212,7 @@ After `runAnalysis()`, check:
 
 ### QML Interface Rules
 - QML interfaces in `inst/qml/` define user-facing options passed to R functions
-- Each analysis links: `inst/Description.qml/` -> `inst/qml/` -> `R/` functions
+- Each analysis links: `inst/Description.qml` -> `inst/qml/` -> `R/` functions
 - QML elements use `name` (camelCase internal) and `title`/`label` (user-facing)
 - QML `name` values are the exact R option API. When changing option names, update R reads and dependency vectors to the current names; do not keep old aliases for unreleased analyses.
 - Keep maintainable imported QML components when they reduce duplication/clutter. Do not inline or flatten QML solely because `jaspTools::analysisOptions()` cannot see imported components or dynamic bindings.
@@ -218,7 +225,7 @@ After `runAnalysis()`, check:
 **See [qml-instructions.md](.claude/rules/qml-instructions.md) for comprehensive QML controls reference, validation patterns, and UI conventions.**
 
 ### R Backend Rules
-- R functions in `R/` directory called by analyses in `inst/Descriptions/`
+- R functions in `R/` directory are the analyses listed in `inst/Description.qml`
 - Use camelCase for all function and variable names
 - NEVER use `library()` or `require()` - use `package::function()` syntax
 - Access `options` list via `options[["name"]]` notation to avoid partial matching

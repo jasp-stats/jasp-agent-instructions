@@ -8,7 +8,7 @@ paths:
 ## 1) Core Basics
 
 - **Main entry point (name matters):**
-  - The R function name **must match** the case-sensitive `"function"` field in `Description.qml`.
+  - The R function name **must match** the case-sensitive `func` in `inst/Description.qml`. With `hasWrappers: true` there (or `hasWrapper: true` for one analysis) it is `<func>Internal`, and `<func>` is the wrapper for R syntax.
   - Signature is always:
     ```r
     AnalysisName <- function(jaspResults, dataset, options) { ... }
