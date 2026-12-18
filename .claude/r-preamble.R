@@ -14,3 +14,13 @@ renv::load()
 library(jaspTools)
 setPkgOption("module.dirs", ".")
 setPkgOption("reinstall.modules", FALSE)
+
+# Install the module again after a change. Unlike renv::install("."), this works
+# offline and does not touch other packages. A failed installation is an error,
+# so nothing runs with the old code.
+reinstallModule <- function() {
+  withCallingHandlers(
+    utils::install.packages(".", repos = NULL, type = "source"),
+    warning = function(w) stop(conditionMessage(w), call. = FALSE)
+  )
+}

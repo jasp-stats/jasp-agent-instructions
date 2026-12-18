@@ -74,6 +74,9 @@ This restores dependencies via `renv::restore()`, installs the module and
 jaspTools in the project library, and fetches the files jaspTools needs.
 jaspBase stays at the version in `renv.lock`.
 
+Set `GITHUB_PAT` first if you set up several modules: without it, GitHub allows
+60 requests per hour, and one setup can use them all.
+
 Thereafter agents call R directly. Every `Rscript` call is a fresh process, so
 each one sources the shared bootstrap:
 

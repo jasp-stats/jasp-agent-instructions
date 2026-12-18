@@ -22,7 +22,10 @@ if (packageVersion("renv") == "1.2.3") {
 # renv::restore() first so lockfile-pinned versions win for shared deps,
 # then the module + jaspTools.
 renv::load()
+activate <- "renv/activate.R" # restore() replaces it with the one of the installed renv
+committed <- if (file.exists(activate)) readBin(activate, "raw", file.size(activate))
 renv::restore(prompt = FALSE)
+if (!is.null(committed)) writeBin(committed, activate)
 renv::install(c(".", "jasp-stats/jaspTools"), prompt = FALSE)
 library(jaspTools)
 # Keep the jaspBase and jaspGraphs of renv.lock: by default this installs the newest ones.

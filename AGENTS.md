@@ -60,10 +60,10 @@ Restores renv, installs the module and jaspTools, sets `module.dirs`.
 Reinstall the module, then run the analysis or test:
 
 ```bash
-Rscript --no-init-file -e 'source(".claude/r-preamble.R"); renv::install(".", prompt = FALSE); agentTestAnalysis("AnalysisName")'
+Rscript --no-init-file -e 'source(".claude/r-preamble.R"); reinstallModule(); agentTestAnalysis("AnalysisName")'
 ```
 
-Without the preamble, `renv::install()` writes to the user's personal library. Do not use `devtools::load_all()`: with jaspBase 0.20.6 or later, every analysis then fails with "Cannot create QML Form".
+`reinstallModule()` comes from the preamble and installs into the project library. Do not use `devtools::load_all()`: with jaspBase 0.20.6 or later, every analysis then fails with "Cannot create QML Form".
 
 ### Running Tests
 

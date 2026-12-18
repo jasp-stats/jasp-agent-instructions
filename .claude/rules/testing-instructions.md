@@ -150,7 +150,7 @@ Run `agentTestAll()` to establish baseline -- all tests should pass.
 
 ### After making code changes
 
-1. Reinstall the module, with the preamble sourced: `renv::install(".", prompt = FALSE)`
+1. Reinstall the module: `reinstallModule()`, after the preamble
 2. Run `agentTestAnalysis("AnalysisName")` for quick iteration on the affected analysis
 3. Once the specific tests pass, run `agentTestAll()` to check for regressions
 

@@ -60,8 +60,8 @@ refused with error `-32000`.
 JASP runs the module that is installed in JASP, not your working tree.
 
 1. Install the module into an R library that also has its dependencies, with the
-   R version that JASP uses: `renv::install(".", prompt = FALSE)` installs it
-   into the project library, `renv::paths$library()`.
+   R version that JASP uses: `reinstallModule()`, after the preamble, installs it
+   into the project library, `.libPaths()[1]`.
 2. Load it from there. This replaces the developer module that is loaded, and
    can remove the analyses of that module. It also uninstalls the version of
    this module that the user installed in JASP, if there is one, and changes the

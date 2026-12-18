@@ -152,7 +152,7 @@ Add saveRDS() just **before** the line that's failing:
 
 ```r
 # Via Rscript
-renv::install(".", prompt = FALSE)
+reinstallModule()
 
 # Re-run the analysis with the code from Step 0
 
@@ -214,7 +214,7 @@ Once fix logic works, implement it in the source file.
 
 ```r
 # Via Rscript
-renv::install(".", prompt = FALSE)
+reinstallModule()
 
 # Re-run the analysis with the code from Step 0, then check overall status
 cat("Status:", results$status, "\n")
@@ -281,7 +281,7 @@ grep -r "saveRDS(" R/
 
 4. **Captured state**:
    ```r
-   renv::install(".", prompt = FALSE)
+   reinstallModule()
    # run step 1 again
    # Console: DEBUG: Saved to C:/Users/.../Temp/jasp_debug_1a2b3c.rds
    ```
@@ -307,7 +307,7 @@ grep -r "saveRDS(" R/
 
 8. **Verified**:
    ```r
-   renv::install(".", prompt = FALSE)
+   reinstallModule()
    # run step 1 again
    # → Status: complete ✓
    ```
