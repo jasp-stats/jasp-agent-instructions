@@ -45,7 +45,7 @@ git init -q upstream
   printf '^renv$' > .Rbuildignore
   echo AGENTS.md > .gitignore # must get in all the same
   mkdir -p .github/instructions .github/workflows
-  echo old | tee CLAUDE.md codex.toml > .github/instructions/r.instructions.md
+  echo old | tee CLAUDE.md codex.toml .claude/č.md > .github/instructions/r.instructions.md
   touch .github/workflows/unittests.yml
   git add -A -f
   git commit -qm tracked
@@ -62,7 +62,9 @@ check "conversion needs a branch of its own" sh -c '! sh source/add-module.sh up
 (
   cd upstream || exit
   git checkout -q -b convert
+  git config core.autocrlf true && git config core.safecrlf true
   sh ../source/add-module.sh >/dev/null
+  git config core.autocrlf false && git config --unset core.safecrlf
   echo 'Text for jaspTest only.' >> AGENTS.md
   git commit -qam note
   git checkout -q master
@@ -73,6 +75,11 @@ check "and leaves the other files"      test "$(git -C upstream ls-tree -r --nam
 check "second commit ignores them"      test "$(git -C upstream diff --name-only convert~2 convert~1 | tr '\n' ' ')" = ".Rbuildignore .gitignore AGENTS.md "
 check "old .Rbuildignore line survives" grep -qxF '^renv$' upstream/.Rbuildignore
 check "second conversion is refused"    sh -c '! sh source/add-module.sh upstream'
+
+git init -q private
+(cd private && mkdir inst && touch inst/Description.qml && echo AGENTS.md > .gitignore && git add -A && git commit -qm x && git checkout -q -b convert && echo mine > AGENTS.md)
+check "an ignored AGENTS.md is not committed" sh -c '! sh source/add-module.sh private'
+check "and nothing changes"             sh -c '[ "$(cat private/AGENTS.md)" = mine ] && [ "$(git -C private rev-list --count HEAD)" = 1 ]'
 
 git -C pulled pull -q --ff-only 2>/dev/null
 check "pull deploys"                    deployed pulled
@@ -128,20 +135,45 @@ check "file dropped from the source is removed" absent cloned/.claude/rules/jasp
 check "local edit is kept"              grep -qx edited cloned/.claude/rules/r-instructions.md
 check "local edit is reported"          grep -q 'kept locally changed: .claude/rules/r-instructions.md' message
 
-# A git that fails at one command must not cost any file.
+# A command that fails must not cost any file.
 mkdir broken
-cat > broken/git <<END
+for tool in git sort cut mv; do
+  cat > broken/$tool <<'END'
 #!/bin/sh
-case " \$* " in *" \$BROKEN "*) exit 1 ;; esac
-PATH=\${PATH#*:} exec git "\$@"
+tool=${0##*/}
+case " $tool $* " in *" $BROKEN "*) exit 1 ;; esac
+PATH=${PATH#*:} exec "$tool" "$@"
 END
-chmod +x broken/git
-before=$(cd cloned && find . -path ./.git -prune -o -type f -exec cat {} + | git hash-object --stdin)
-for command in hash-object ls-files check-ignore checkout-index; do
-  BROKEN=$command PATH=$tmp/broken:$PATH sh source/deploy.sh cloned 2> message
-  check "failing git $command is reported" grep -q 'nothing changed' message
-  check "and changes nothing"           test "$(cd cloned && find . -path ./.git -prune -o -type f -exec cat {} + | git hash-object --stdin)" = "$before"
+  chmod +x broken/$tool
 done
+deploy_broken() { BROKEN=$1 PATH=$tmp/broken:$PATH sh source/deploy.sh cloned 2> message; }
+content() { (cd cloned && find . -path ./.git -prune -o -type f -exec cat {} + | git hash-object --stdin); }
+before=$(content)
+for command in hash-object ls-files check-ignore checkout-index cut sort; do
+  deploy_broken $command
+  check "failing $command is reported"  grep -q 'nothing changed' message
+  check "and changes nothing"           test "$(content)" = "$before"
+done
+git -C source rm -q --cached AGENTS.md
+deploy cloned
+check "missing shared AGENTS.md is reported" grep -q 'nothing changed' message
+check "and changes nothing"             test "$(content)" = "$before"
+git -C source add AGENTS.md
+
+echo 'Second table rule.' >> source/.claude/rules/jasp-tables.md
+git -C source add -A
+deploy_broken .claude/rules/jasp-tables.md
+check "file that cannot be written is reported" grep -q 'could not change: .claude/rules/jasp-tables.md' message
+deploy cloned
+check "and updated the next time"       grep -q 'Second table rule' cloned/.claude/rules/jasp-tables.md
+
+rm cloned/AGENTS.override.md
+mkdir cloned/AGENTS.override.md
+echo mine > cloned/AGENTS.override.md/AGENTS.override.md
+deploy cloned
+check "folder in place of a file is kept" grep -qx mine cloned/AGENTS.override.md/AGENTS.override.md
+check "and reported"                    grep -q 'kept locally changed:.* AGENTS.override.md' message
+rm -r cloned/AGENTS.override.md
 
 rm cloned/.claude/rules/r-instructions.md
 deploy cloned
@@ -176,6 +208,7 @@ git -C copy remote set-url origin ../nowhere
 sh copy/deploy.sh cloned 2>/dev/null
 for i in 1 2 3 4 5 6 7 8 9 10; do [ -f copy/.git/jasp-agent-update.failed ] && break; sleep 1; done
 check "failed update is reported"       sh -c 'sh copy/deploy.sh cloned 2>&1 | grep -q "last update of .* failed"'
+check "but only once"                   sh -c '! sh copy/deploy.sh cloned 2>&1 | grep -q "last update of .* failed"'
 
 git init -q plain
 (cd plain && echo x > x && git add x && git commit -qm x && git checkout -q -b y)
@@ -190,10 +223,18 @@ sh source/install.sh --no-template old-clones > /dev/null 2> message
 check "install covers existing clones"  deployed old-clones/jaspOld
 check "another hook is not overwritten" test "$(cat old-clones/jaspOld/.git/hooks/post-merge)" = '#!/bin/sh'
 check "another hook is reported"        grep -q 'another hook is there' message
-echo 'echo mine' >> old-clones/jaspOld/.git/hooks/post-checkout
+echo 'exit 0' >> old-clones/jaspOld/.git/hooks/post-checkout
+mkdir -p old-clones/export/inst
+touch old-clones/export/inst/Description.qml
+git init -q --template= old-clones
 sh source/install.sh --no-template old-clones > /dev/null 2>&1
-check "own line in our hook survives"   grep -qx 'echo mine' old-clones/jaspOld/.git/hooks/post-checkout
-check "our line is there once"          test "$(grep -c 'deploy.sh' old-clones/jaspOld/.git/hooks/post-checkout)" = 1
+check "own line in our hook survives"   test "$(tail -n 1 old-clones/jaspOld/.git/hooks/post-checkout)" = 'exit 0'
+check "our line is there once"          test "$(grep -c '# jasp-agent-instructions$' old-clones/jaspOld/.git/hooks/post-checkout)" = 1
+rm old-clones/jaspOld/AGENTS.override.md
+git -C old-clones/jaspOld checkout -q -b again 2>/dev/null
+check "and still runs"                  deployed old-clones/jaspOld
+check "a folder that is no clone gets no hooks" absent old-clones/.git/hooks
+check "nor does it get files"           absent old-clones/export/hooks
 git -C old-clones/jaspOld config core.hooksPath .hooks
 sh source/install.sh --no-template old-clones > /dev/null 2> message
 check "core.hooksPath is left alone"    absent old-clones/jaspOld/.hooks

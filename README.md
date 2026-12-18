@@ -20,10 +20,11 @@ From then on a clone, pull, branch switch or new worktree of a JASP module deplo
 - A file that the module has committed is never touched, so older branches that still contain agent files keep working.
 - A copy that you changed is kept and reported. Make lasting changes in this repository instead.
 - While this clone is on `main`, it updates itself at most once a day, in the background. The next deployment uses the result.
+- A pull that brings nothing new runs no hook. To get the newest files at once, run `git pull` here and then `sh deploy.sh path/to/module`.
 
 Where no hooks run, such as containers and cloud agents, run `sh jasp-agent-instructions/deploy.sh path/to/module` after cloning.
 
-**Personal files:** git itself overwrites an ignored file when you switch to an older branch that has committed a file of the same name, for example `.claude/settings.local.json` in jaspBFF. Keep a copy, or use a separate worktree for such branches.
+**Personal files:** git itself overwrites an ignored file when you switch to an older branch that has committed a file of the same name, for example `.claude/settings.local.json` in jaspBFF. Keep a copy, or use a separate worktree for such branches. The same happens to your own `AGENTS.md` in a module that ignored that file until now (jaspClassicalTests): move it away before you pull the change that adds the module's `AGENTS.md`.
 
 ## What is deployed
 
@@ -34,7 +35,7 @@ Where no hooks run, such as containers and cloud agents, run `sh jasp-agent-inst
 | `.claude/rules/`, `.claude/*.R` | same place | all |
 | `.claude/skills/` | `.claude/skills/` and `.agents/skills/` | Claude Code and Codex |
 
-**`AGENTS.md` in the module belongs to the module.** It is committed, changes together with the code, and holds only what is true for that module alone. Everybody's agents read it, also without this setup. After changing it, Codex sees the new text once `deploy.sh` has run again.
+**`AGENTS.md` in the module belongs to the module.** It is committed, changes together with the code, and holds only what is true for that module alone. Codex and other tools that know `AGENTS.md` read it also without this setup, Claude Code only with it. After changing it, Codex sees the new text once `deploy.sh` has run again.
 
 Personal rules, paths, permissions, models and hooks belong in your own files: `~/.claude/CLAUDE.md` and `~/.claude/settings.json` for Claude Code, `~/.codex/AGENTS.md` and `~/.codex/config.toml` for Codex. For one module only, use `CLAUDE.local.md` and `.claude/settings.local.json`; both are git-ignored.
 
@@ -46,7 +47,7 @@ On a new branch from the module's default branch:
 sh path/to/jasp-agent-instructions/add-module.sh path/to/module
 ```
 
-This makes two commits: the first removes the agent files that the module has committed, the second ignores them, excludes them from the R package and adds an `AGENTS.md` for the module's own notes. If the removed files say something that holds only for this module, add it to the new `AGENTS.md`.
+This needs a checkout without local changes and without an ignored `AGENTS.md` of your own. It makes two commits: the first removes the agent files that the module has committed, the second ignores them, excludes them from the R package and adds an `AGENTS.md` for the module's own notes. If the removed files say something that holds only for this module, add it to the new `AGENTS.md`.
 
 - The line `# JASP agent files: ...` in `.gitignore` switches deployment on. `module-files/gitignore` is the only list of these files. It also has the files of other tools (Copilot, Gemini, Cursor, Windsurf), which are not deployed but should not be committed either.
 - An open pull request that changes agent files conflicts with the first commit, or silently adds new ones. Move its changes here, and check the merged branch: `git ls-files -ci --exclude-standard` must not list agent files.
@@ -69,8 +70,8 @@ Rscript --no-init-file -e 'source(".claude/session_startup.R")'
 ```
 
 This restores dependencies via `renv::restore()`, installs the module and
-jaspTools, and configures `module.dirs`. jaspBase stays at the version in
-`renv.lock`.
+jaspTools in the project library, and fetches the files jaspTools needs.
+jaspBase stays at the version in `renv.lock`.
 
 Thereafter agents call R directly. Every `Rscript` call is a fresh process, so
 each one sources the shared bootstrap:

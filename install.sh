@@ -22,9 +22,12 @@ add_hooks() {
     file=$1/$hook
     if [ ! -f "$file" ]; then
       echo '#!/bin/sh' > "$file" || return 1
-    elif grep -q "$tag\$" "$file"; then
-      others=$(grep -v "$tag\$" "$file")
-      printf '%s\n' "$others" > "$file" || return 1
+    elif grep -q "$tag\$" "$file"; then # at its old place, an "exit" may follow
+      while IFS= read -r text || [ -n "$text" ]; do
+        case $text in *"$tag") text=$line ;; esac
+        printf '%s\n' "$text"
+      done < "$file" > "$file.new" && cat "$file.new" > "$file" && rm "$file.new" || return 1
+      continue
     else
       echo "skipped $file: another hook is there. Add this line to it: $line" >&2
       continue
@@ -55,12 +58,12 @@ fi
 
 for folder; do
   for module in "$folder" "$folder"/*/; do
-    [ -f "$module/inst/Description.qml" ] || continue
+    [ -f "$module/inst/Description.qml" ] && [ -e "$module/.git" ] || continue
     hookspath=$(cd "$module" && git config core.hooksPath)
     if [ -n "$hookspath" ]; then
       other_hooks "$module" "$hookspath"
     else
-      gitdir=$(cd "$module" && cd "$(git rev-parse --git-common-dir)" && pwd) || continue
+      gitdir=$(cd "$module" && git rev-parse --git-common-dir) && gitdir=$(cd "$module" && cd "$gitdir" && pwd) || continue
       add_hooks "$gitdir/hooks" || { echo "could not write the hooks in $gitdir/hooks" >&2; continue; }
       echo "existing clone: $module"
     fi

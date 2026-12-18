@@ -36,6 +36,7 @@ src=$(cd "$src" && git rev-parse --show-toplevel) || exit 0 # D:/... on Windows
 build_stage() {
   (cd "$src" && git ls-files AGENTS.md .claude) > "$state/sources" || return 1
   (cd "$src" && git checkout-index --prefix="$stage/" --stdin) < "$state/sources" || return 1
+  [ -s "$stage/AGENTS.md" ] || return 1
 
   cat >> "$stage/AGENTS.md" <<END || return 1
 
@@ -71,12 +72,11 @@ hashes() {
 update_source() {
   [ "$(cd "$src" && git rev-parse --abbrev-ref HEAD '@{upstream}' 2>/dev/null | tr '\n' ' ')" = 'main origin/main ' ] || return
   stamp=$(cd "$src" && git rev-parse --absolute-git-dir)/jasp-agent-update
-  [ -f "$stamp.failed" ] && say "the last update of $src failed. Run git pull there."
+  [ -f "$stamp.failed" ] && rm -f "$stamp.failed" && say "the last update of $src failed. Run git pull there."
   [ "$(cat "$stamp" 2>/dev/null)" = "$(date +%Y-%m-%d)" ] && return
   date +%Y-%m-%d > "$stamp"
   (
-    cd "$src" && rm -f "$stamp.failed"
-    GIT_TERMINAL_PROMPT=0 git pull -q --ff-only || : > "$stamp.failed"
+    cd "$src" && GIT_TERMINAL_PROMPT=0 git pull -q --ff-only || : > "$stamp.failed"
   ) </dev/null >/dev/null 2>&1 &
 }
 
@@ -92,15 +92,20 @@ if [ -n "$enabled" ]; then
   git check-ignore --no-index --stdin < "$state/staged" > "$state/wanted" || fail "its .gitignore does not ignore the files"
 fi
 hashes "$stage" "$state/wanted" > "$state/new" || fail "could not read the new files"
-cut -d ' ' -f 2- "$state/new" "$manifest" | sort -u > "$state/paths"
+cut -d ' ' -f 2- "$state/new" "$manifest" > "$state/unsorted" && sort -u "$state/unsorted" > "$state/paths" || fail "could not list the files"
+: > "$state/present"
+: > "$state/other" # a link or folder where a file should go counts as a local change
 while IFS= read -r path; do
-  [ ! -f "$path" ] || echo "$path"
-done < "$state/paths" > "$state/present"
-hashes "$top" "$state/present" > "$state/current" || fail "could not read the present files"
+  if [ -L "$path" ] || [ -d "$path" ]; then echo "other $path" >> "$state/other"
+  elif [ -e "$path" ]; then echo "$path" >> "$state/present"
+  fi || fail "cannot write to $state"
+done < "$state/paths"
+hashes "$top" "$state/present" > "$state/current" && cat "$state/other" >> "$state/current" || fail "could not read the present files"
 git ls-files > "$state/tracked" || fail "git ls-files failed"
 
-# Decide per file. Only a missing file, or one that is unchanged since it was
-# deployed, is written or removed. Tracked files are left to git.
+# Decide per file: "<action> <hash afterwards> <hash before> <path>". Only a
+# missing file, or one that is unchanged since it was deployed, is written or
+# removed. Tracked files are left to git.
 awk '
   FILENAME ~ /tracked$/  { tracked[$0] = 1; next }
   { path = substr($0, index($0, " ") + 1) }
@@ -117,31 +122,34 @@ awk '
       else if (now != "-" && now != before) action = "keep " before
       else if (wanted == "-")             action = "remove -"
       else                                action = "copy " wanted
-      if (action != "") print action " " path
+      if (action != "") print action " " before " " path
     }
   }
 ' "$state/tracked" "$manifest" "$state/current" "$state/new" > "$state/actions" || fail "could not compare the files"
 
-copied=0 removed=0 kept= tracked=
+copied=0 removed=0 kept= tracked= failed=
 rm -f "$state/manifest.new"
-while read -r action hash path; do
+while read -r action hash before path; do
   case $action in
     copy)
-      mkdir -p "$(dirname "$path")" && cp "$stage/$path" "$path" || { say "could not write $path"; continue; }
-      copied=$((copied + 1)) ;;
+      if mkdir -p "$(dirname "$path")" && mv -f "$stage/$path" "$path"; then copied=$((copied + 1))
+      else failed="$failed $path" hash=$before # the next run tries again
+      fi ;;
     remove)
-      rm -f "$path"
-      rmdir -p "$(dirname "$path")" 2>/dev/null
-      removed=$((removed + 1)) ;;
+      if rm -f "$path"; then removed=$((removed + 1))
+      else failed="$failed $path" hash=$before
+      fi
+      rmdir -p "$(dirname "$path")" 2>/dev/null ;;
     keep) kept="$kept $path" ;;
     tracked) tracked="$tracked $path" ;;
   esac
-  [ "$hash" = - ] || echo "$hash $path" >> "$state/manifest.new"
+  [ "$hash" = - ] || echo "$hash $path" >> "$state/manifest.new" || { say "cannot write to $state"; exit 0; }
 done < "$state/actions"
 if [ -f "$state/manifest.new" ]; then mv "$state/manifest.new" "$manifest"; else rm -f "$manifest"; fi
 
 [ "$copied" = 0 ] || say "deployed $copied file(s) to $module"
 [ "$removed" = 0 ] || say "removed $removed file(s) from $module"
+[ -z "$failed" ] || say "could not change:$failed"
 [ -z "$kept" ] || say "kept locally changed:$kept. Move the changes to $src, then delete the copies."
 [ -z "$tracked" ] || say "not deployed, because $module has committed them:$tracked"
 if [ -n "$enabled" ]; then
