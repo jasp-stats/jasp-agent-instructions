@@ -13,8 +13,9 @@ paths:
     ```r
     AnalysisName <- function(jaspResults, dataset, options) { ... }
     ```
+    Only an analysis that lets the user choose between datasets has a fourth argument, `datasets` (see [jasp-module-architecture.md](jasp-module-architecture.md)).
   - `jaspResults` is a container that stores all of the analysis output and byproducts (if they are supposed to be kept for later use).
-  - `dataset` is the loaded dataset in JASP
+  - `dataset` is a data.frame with the selected columns of the dataset in JASP, in the types the user chose
   - `options` are the UI choices from QML; **do not rename** option keys (they're your API).
   - Read GUI options directly with `options[["name"]]`; do not add R-side normalization, old-name aliases, compatibility maps, or backup defaults for missing QML options in unreleased work.
   - For checkbox options, use `if (options[["flag"]])`, not `isTRUE(options[["flag"]])`; `isTRUE()` hides missing/disconnected options by treating them like `FALSE`.
@@ -41,7 +42,7 @@ paths:
 
 ## 2) Input Validation
 
-Only validate the `dataset`. `options` input is validated in the QML automatically.
+Validate the `dataset` with `.hasErrors()`. It stops the analysis with a clear message (status `"validationError"`) if you set `exitAnalysisIfErrors = TRUE`; otherwise it returns the errors. `options` input is validated in the QML automatically.
 Do not compensate for missing ordinary GUI options in R. Defaults belong in QML controls; if an option is absent, fix the QML/R mapping instead of adding fallback code. The exceptions are targeted validation for arbitrary user text, such as `TextField` and `FormulaField` options.
 
 Common checks (prefix arguments with the check name):
@@ -49,9 +50,10 @@ Common checks (prefix arguments with the check name):
 .hasErrors(
   dataset, type = c("factorLevels", "observations", "variance", "infinity", "missingValues"),
   factorLevels.target = options$variables,
-  factorLevels.amount = "< 1",
+  factorLevels.amount = "< 2",
   observations.target = options$variables,
-  observations.amount = "< 1"
+  observations.amount = "< 2",
+  exitAnalysisIfErrors = TRUE
 )
 ```
 Other useful checks:
@@ -74,19 +76,37 @@ For detailed patterns, examples, and lifecycle guides:
 
 | Element | Create | Key properties |
 |---------|--------|----------------|
-| Table | `createJaspTable(title)` | `$addColumnInfo()`, `$setData(df)`, `$addFootnote()`, `$setError()`, `$showSpecifiedColumnsOnly` |
+| Table | `createJaspTable(title)` | `$addColumnInfo()`, `$setData(df)`, `$addRows()`, `$addFootnote()`, `$setError()`, `$showSpecifiedColumnsOnly` |
 | Plot | `createJaspPlot(title, width, height)` | `$plotObject <- ggplot(...)`, `$setError()` |
 | HTML | `createJaspHtml(text)` | `$text`, `$dependOn()` |
 | Container | `createJaspContainer(title)` | `$dependOn()` (propagates to children), nest freely |
 | State | `createJaspState()` | `$object` (store/retrieve), `$dependOn()` |
 
-All elements support `$dependOn()`, `$position`, and `$addCitation()`.
+All displayed elements also support `$position`, `$addCitation()` and `$info` (help text for the output). `dependencies` and `position` can be given when you create an element: `createJaspTable(title, dependencies = jaspDeps(options = c("a", "b")), position = 1)`.
+
+**Helpers in jaspBase**, use them instead of your own:
+
+| Helper | Use |
+|--------|-----|
+| `x <- container[["key"]] %setOrRetrieve% createJaspTable(...)` | Get an element, or create and attach it. With `createJaspState(object)` on the right it returns the object |
+| `.setSeedJASP(options)` | Sets the seed of the `SetSeed` control |
+| `excludeNaListwise(dataset, columns)` | Listwise deletion |
+| `createMixedColumn(values, types)`, `createMixedRow(value, type)` | Cells of different types in one table column |
+| `isTryError()`, `.extractErrorMessage()` | Errors of `try()` |
+
+In modules whose `NAMESPACE` has `import(jaspBase)`, they and the `createJasp*()` functions need no `jaspBase::`.
 
 ---
 
 ## 4) Style & Conventions
 
-- **Follow the project R style guide.** Keep functions short; prefer pure helpers; avoid global state; no I/O or printing in analyses.
+- **Follow the [R style guide](https://github.com/jasp-stats/jasp-desktop/blob/development/Docs/development/r-style-guide.md):**
+  - Indent with 2 spaces, never tabs. At most 120 characters per line. Assign with `<-`.
+  - An opening brace stays on the line of its statement. Leave out braces around a single statement.
+  - Write `return()` explicitly in the branches of an `if`.
+  - Start each file with the copyright notice that the other files have.
+  - Mark to-dos as `# TODO(username) ...`.
+- Keep functions short; prefer pure helpers; avoid global state; no I/O or printing in analyses.
 - **Naming:**
   - Helpers start with a dot, e.g., `.computeFoo()`, `.fillBarTable()`, `.plotBaz()`.
   - Stable keys in `jaspResults[["..."]]` (don't rename them later).
@@ -94,19 +114,16 @@ All elements support `$dependOn()`, `$position`, and `$addCitation()`.
 - **Performance:** Read only needed columns; postpone decoding; reuse `createJaspState()` when multiple outputs share results.
 - **Robustness:** Validate early; guard long loops with `if (!ready) return()`; wrap risky code in `try()` and call `$setError()`.
 - **Reproducibility:** Set column formats explicitly in tables; document assumptions in footnotes/citations.
-- **Assignment alignment:** 
-For related assignments allign them at the arrow `<-`, i.e.,
-```
-variableOne  <- foo()
-variableFive <- foo()
-```
-and allign function arguments in the similar way for function whose call is too long to be on a single line:
-```
-out <- foo(
-	argumentOne  = variableOne,
-	argumentFive = variableFive,
-	... 
-)
+- **Alignment:** Align related assignments at the arrow, and the arguments of a call that does not fit on one line at the equals sign:
+  ```r
+  variableOne  <- foo()
+  variableFive <- foo()
+
+  out <- foo(
+    argumentOne  = variableOne,
+    argumentFive = variableFive
+  )
+  ```
 
 ---
 

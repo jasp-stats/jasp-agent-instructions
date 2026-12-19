@@ -17,7 +17,7 @@ application.
 ## 1) Whose JASP is it?
 
 Every call acts on one running JASP, with the data and analyses open in it.
-There is no undo, and releases have no call that removes an analysis.
+There is no undo, and releases up to 0.99 have no call that removes an analysis.
 
 **Best: an instance of your own.** Development builds accept `--rpcPort=<free port>`,
 which switches RPC on for that session. Give the process a profile of its own,
@@ -47,8 +47,8 @@ Enable JASP-RPC server*. The address and port are shown there.
 
 `rpc_discover` lists the methods of this JASP with their parameters. Check it
 before you rely on one: development builds have `module_installDeveloper`,
-`module_uninstallDeveloper`, `analysis_remove` and `analysis_setFilter`,
-releases may not. If the MCP server of jasp-stats/jasp-mcp is configured, its
+`module_uninstallDeveloper`, `analysis_remove`, `analysis_setFilter` and
+`data_close`, releases up to 0.99 do not. If the MCP server of jasp-stats/jasp-mcp is configured, its
 `jasp_<method>` tools are the same calls. Keep `timeoutMs` below 60000 there,
 because it stops waiting after 60 seconds.
 

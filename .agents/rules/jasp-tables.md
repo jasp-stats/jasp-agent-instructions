@@ -36,7 +36,7 @@ For containers and error handling see [jasp-containers-and-errors.md](jasp-conta
   myTable$addColumnInfo(name = "term", type = "string",  title = "")
   myTable$addColumnInfo(name = "est",  type = "number",  title = gettext("Estimate"))
   myTable$addColumnInfo(name = "se",   type = "number",  title = gettext("Standard Error"))
-  myTable$addColumnInfo(name = "pval", type = "pvalue",  title = gettext("p"))
+  myTable$addColumnInfo(name = "pval", type = "pvalue",  title = "p")
 
   # 4. EARLY RETURN on error (table shows as empty with error)
   if (is.null(fit))
@@ -67,10 +67,12 @@ For long computations, set `$setExpectedSize(nRows)` and add rows as they finish
 
 | Type | Use for | Format examples |
 |------|---------|-----------------|
-| `"string"` | Labels, names, formatted test stats | -- |
-| `"number"` | Numeric values | `"sf:4;dp:3"` (4 sig figs, 3 decimal places) |
+| `"string"` | Labels, names | -- |
+| `"number"` | Numeric values | `"sf:4;dp:3"` (4 sig figs, 3 decimal places; the default), `"dp:2"`, `"dp:1;pc"` (a proportion as percentage), `"monetary:EUR"` |
 | `"integer"` | Counts, df | -- |
-| `"pvalue"` | p-values | `"dp:3;p:.001"` (3 dp, threshold at .001) |
+| `"pvalue"` | p-values | `"dp:3;p:.001"` (3 dp, threshold at .001; the default) |
+
+Pass numbers as numbers, never formatted with `round()` or `format()`: JASP formats them, and users can change the number of decimals. For a column with cells of different types use `createMixedColumn()` with type `"mixed"`.
 
 ---
 
@@ -80,6 +82,9 @@ For long computations, set `$setExpectedSize(nRows)` and add rows as they finish
 # Grouped column header (e.g., "95% CI" spanning Lower/Upper)
 table$addColumnInfo(name = "lCi", type = "number", title = gettext("Lower"),
                     overtitle = gettextf("%s%% CI", 100 * options[["ciLevel"]]))
+
+# Merge neighbouring cells with the same value (e.g., the variable in the first column)
+table$addColumnInfo(name = "variable", type = "string", title = gettext("Variable"), combine = TRUE)
 
 # Show only explicitly added columns (hide data columns not in schema)
 table$showSpecifiedColumnsOnly <- TRUE

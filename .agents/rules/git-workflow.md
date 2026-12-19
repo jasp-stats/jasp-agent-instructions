@@ -31,7 +31,7 @@ feat: add equivalence bounds plot
 
 fix: correct CI calculation in paired t-test
 
-test: update snapshots for descriptives table
+test: cover missing values in descriptives table
 
 refactor: extract common validation logic
 
@@ -84,6 +84,8 @@ Before every commit, go through this list:
 - ✅ The change is finished. Name anything left over in the final message, with what blocks it (a maintainer decision, a hard failure, a missing permission)
 - ✅ All tests ran and pass (`jaspTools::agentTestAll()`); report the real results
 - ✅ Failures are fixed in the source, never by weakening an expectation or refreshing a snapshot
+- ✅ New and changed snapshots are reviewed by the user, and no candidates (`_snaps/**/*.new.*`) are staged
+- ✅ `NEWS.md` has an entry if users notice the change
 - ✅ R code, QML and translations are consistent
 - ✅ For a larger change, or one that alters results: a reviewer with fresh context has read the diff (a read-only subagent given the intent and the diff, or a person), and valid findings are fixed
 - ✅ You are on a feature branch, not `master`
@@ -113,7 +115,7 @@ Human must review all local changes before they go online.
 
 When human approves creating a PR:
 1. Ensure all tests pass locally first
-2. Keep PR scope focused and small
+2. Keep PR scope focused and small, and link the issue it solves
 3. Use concise PR title (same style as commits)
 4. Summarize changes in bullet points
 5. Note any breaking changes
@@ -122,7 +124,8 @@ When human approves creating a PR:
 ## What NOT to Commit
 
 - ❌ `.Rhistory`, `.RData`, `.Rproj.user/`
-- ❌ Test artifacts or temporary files
+- ❌ Test artifacts or temporary files, such as snapshot candidates (`*.new.*`)
+- ❌ Hand edits of generated files (`R/*Wrapper.R`, `man/`, translations)
 - ❌ Personal IDE settings
 - ❌ Large data files
 - ❌ Credentials or API keys
@@ -130,10 +133,9 @@ When human approves creating a PR:
 
 ## CI/CD Integration
 
-- GitHub Actions runs tests on every push
-- Workflow file: `.github/workflows/unittests.yml`
-- Tests must pass for PR to be merged
-- Translation workflows run on schedule
+- `.github/workflows/unittests.yml` tests pull requests and `master`, on macOS, Windows and Linux. Tests must pass for a PR to be merged; only the job with the newest packages may fail
+- After a merge, CI commits to `master`: the next patch version in `DESCRIPTION` and, where needed, new R wrappers. Pull before you create a branch
+- Translation workflows run weekly
 
 ## Git Safety
 
@@ -188,8 +190,8 @@ git pull origin master
 ## Handling Test Failures
 
 If CI tests fail after human has pushed:
-1. Check GitHub Actions output
-2. Reproduce failure locally
+1. Check GitHub Actions output. Artifacts whose name starts with `snapshot-diffs` hold changed plot images
+2. Reproduce failure locally. If it fails only on one platform, look for a numerical difference first (see [testing-instructions.md](testing-instructions.md))
 3. Fix the issue
 4. Run tests to confirm fix
 5. Commit locally

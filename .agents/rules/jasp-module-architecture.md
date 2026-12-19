@@ -47,7 +47,7 @@ Desktop reads jaspResults and renders tables/plots/text in the GUI
 
 ## 2) jaspResults: The Persistent Bridge
 
-`jaspResults` is an R5 reference class that persists between R invocations for the same analysis instance. It is NOT recreated each time.
+`jaspResults` is an R6 object (`jaspResultsR` in jaspBase, around a C++ object) that persists between R invocations for the same analysis instance. It is NOT recreated each time.
 
 ### Element lifecycle
 
@@ -84,16 +84,18 @@ Every element has `$position` (integer). Lower = higher on page. Children within
 Every QML control has a `name:` property. Desktop flattens ALL controls into a single named list regardless of QML nesting:
 
 ```qml
-CheckBox {
-    name: "showCI"                          // options[["showCI"]] = TRUE/FALSE
-    DoubleField {
-        name: "ciLevel"                     // options[["ciLevel"]] = 0.95
-        defaultValue: 0.95
-    }
+CheckBox
+{
+	name:	"ci"			// options[["ci"]] = TRUE/FALSE
+
+	CIField
+	{
+		name:	"ciLevel"	// options[["ciLevel"]] = 0.95
+	}
 }
 ```
 
-Both `showCI` and `ciLevel` appear at the top level of `options`. QML nesting controls UI visibility/enabling but does NOT create nested R structures.
+Both `ci` and `ciLevel` appear at the top level of `options`. QML nesting controls UI visibility/enabling but does NOT create nested R structures. The exceptions are `ComponentsList`, `TabView` and similar lists: they give a list with one named list per row.
 
 ### Strict option contract
 
@@ -117,12 +119,12 @@ The QML `name:` value is the backend API. R must read the current QML names dire
 | `DoubleField` | numeric | `0.95` |
 | `IntegerField` | integer | `1000L` |
 | `TextField` | character | `"user text"` |
-| `CIField` | numeric | `0.95` (0-1 scale) |
-| `PercentField` | numeric | `95` (0-100 scale) |
+| `CIField` | numeric | `0.95` (the user sees 95%) |
+| `PercentField` | numeric | `0.95` (the user sees 95%) |
 
 ### Empty/unset variable slots
 
-When no variable is assigned to an `AssignedVariablesList`, the value is `""` (empty string):
+When no variable is assigned to an `AssignedVariablesList` with `singleVariable: true`, the value is `""` (empty string):
 
 ```r
 if (options[["dependentVariable"]] != "") { ... }
@@ -132,7 +134,29 @@ For multi-variable lists, check `length(options[["variables"]]) > 0`.
 
 ### Column encoding
 
-JASP internally encodes column names. In R analysis code, the encoding is transparent -- `dataset` columns are already encoded. Use `jaspBase::decodeColNames()` when displaying names in plot axes/labels.
+JASP encodes column names (e.g., `JASPColumn_D1_F0_0_Encoded`), in `dataset` and in `options` alike, so `dataset[[options[["dependent"]]]]` works. Never write or parse such a name yourself.
+
+Results are decoded by JASP: titles, table cells, footnotes, axis titles. Decode by hand, with `jaspBase::decodeColNames()`, only where the length or the order of the real name matters, such as tick labels, and as late as possible.
+
+### Column types
+
+`dataset` holds each selected column in the type the user chose for that option, out of the `allowedColumns` of the control: `scale` as numeric, `ordinal` as ordered factor, `nominal` as factor, `date` as `Date`, `datetime` as `POSIXct`, `currency` as numeric (`jaspBase::jaspGetColumnFormat()` gives the currency). `options[["dependent.types"]]` has the chosen type. Do not convert columns in R that the QML can restrict.
+
+With `preloadData: false` in `Description.qml`, `dataset` is `NULL` and the analysis reads its data itself, e.g., with `jaspBase::readDataSetByVariableTypes(options, "dependent")`. `true` is the default; use it for new analyses.
+
+### Several datasets
+
+If a form uses `dataSetSelectionOption`, the analysis needs a fourth argument, `datasets`. `dataset` is then `NULL` and the `readDataSet*` functions stop with an error:
+
+```r
+MyAnalysis <- function(jaspResults, dataset, options, datasets) {
+  key   <- as.character(options[["dataSetA"]][["value"]])
+  slice <- datasets[[key]]
+  # ...
+}
+```
+
+Details: [multi-dataset analyses](https://github.com/jasp-stats/jasp-desktop/blob/development/Docs/development/multi-dataset-analyses.md).
 
 ---
 
@@ -199,25 +223,25 @@ When related analyses share logic, they set a dispatch flag and delegate:
 
 ```r
 AnalysisVariantA <- function(jaspResults, dataset, options) {
-    options[["variant"]] <- "A"
-    if (.isReady(options)) {
-        dataset <- .checkData(dataset, options)
-        .checkErrors(dataset, options)
-    }
-    AnalysisCommon(jaspResults, dataset, options)
+  options[["variant"]] <- "A"
+  if (.isReady(options)) {
+    dataset <- .checkData(dataset, options)
+    .checkErrors(dataset, options)
+  }
+  AnalysisCommon(jaspResults, dataset, options)
 }
 
 AnalysisVariantB <- function(jaspResults, dataset, options) {
-    options[["variant"]] <- "B"
-    # ... same pattern ...
-    AnalysisCommon(jaspResults, dataset, options)
+  options[["variant"]] <- "B"
+  # ... same pattern ...
+  AnalysisCommon(jaspResults, dataset, options)
 }
 ```
 
 Builders branch on the flag:
 ```r
 if (options[["variant"]] == "B")
-    .additionalTable(jaspResults, options)
+  .additionalTable(jaspResults, options)
 ```
 
 ### The readiness check
@@ -226,15 +250,15 @@ Before model fitting, verify required inputs exist:
 
 ```r
 .isReady <- function(options) {
-    options[["dependentVariable"]] != "" && length(options[["covariates"]]) > 0
+  options[["dependentVariable"]] != "" && length(options[["covariates"]]) > 0
 }
 ```
 
 In the entry point:
 ```r
 if (.isReady(options)) {
-    dataset <- .checkData(dataset, options)
-    .checkErrors(dataset, options)
+  dataset <- .checkData(dataset, options)
+  .checkErrors(dataset, options)
 }
 AnalysisCommon(jaspResults, dataset, options)
 ```
@@ -247,40 +271,63 @@ AnalysisCommon(jaspResults, dataset, options)
 
 Registers analyses with their R function names:
 ```qml
-Analysis {
-    title: qsTr("My Analysis")
-    func:  "MyAnalysis"               // must match R function name exactly (case-sensitive)
+Analysis
+{
+	title:	qsTr("My Analysis")
+	func:	"MyAnalysis"		// must match the R function name exactly (case-sensitive)
+	qml:	"MyAnalysis.qml"	// in inst/qml/; the default is func + ".qml"
 }
 ```
 
-With `hasWrappers: true` in the `Description`, JASP calls `MyAnalysisInternal()`, and `MyAnalysis()` is the wrapper for R syntax. Export both.
+`requiresData`, `preloadData` and `hasWrappers` in `Description` hold for all analyses; `requiresData` and `preloadData` of an `Analysis` override them for that one. Name, version and author of the module come from `DESCRIPTION`. All fields: [module structure](https://github.com/jasp-stats/jasp-desktop/blob/development/Docs/development/jasp-module-structure.md).
+
+### R wrappers
+
+With `hasWrappers: true`, JASP calls `MyAnalysisInternal()`: write that function. `MyAnalysis()` is the wrapper for the R syntax, in `R/MyAnalysisWrapper.R` (or a similar name). It is generated from the QML form. Never edit it: change the form, and CI updates the wrapper and its help file on `master`.
 
 ### NAMESPACE
 
-Every analysis entry point must be exported:
-```r
-export(MyAnalysis)
-```
+Every analysis must be exported, with wrappers both `MyAnalysis` and `MyAnalysisInternal`.
+
+- First line `# Generated by roxygen2`: put `#' @export` above the function and run `roxygen2::roxygenise()`. Check that the exports of the wrappers are still there.
+- Otherwise it is written by hand: add `export(MyAnalysisInternal)` and `export(MyAnalysis)`.
 
 ### Upgrades.qml
 
-For released analyses, when renaming QML option names, add a migration so old .jasp files load correctly. For unreleased analyses, do not add migration or compatibility layers unless explicitly requested; keep only the current QML/R names.
+For released analyses, when renaming an option, a value of a `RadioButton` or `DropDown`, or an analysis, add a migration so old .jasp files load correctly. For unreleased analyses, do not add migration or compatibility layers unless explicitly requested; keep only the current QML/R names.
 ```qml
-Upgrade {
-    functionName: "MyAnalysis"
-    fromVersion:  "0.17.2"
-    toVersion:    "0.17.3"
+import QtQuick
+import JASP.Module
 
-    ChangeRename { from: "oldOptionName"; to: "newOptionName" }
+Upgrades
+{
+	Upgrade
+	{
+		functionName:	"MyAnalysis"	// the func of Description.qml, without Internal
+		fromVersion:	"0.98.3"
+		toVersion:		"0.98.4"
 
-    ChangeJS {
-        name: "transformedOption"
-        jsFunction: function(options) {
-            switch(options["transformedOption"]) {
-                case "oldValue": return "newValue";
-                default:         return options["transformedOption"];
-            }
-        }
-    }
+		ChangeRename { from: "oldOptionName"; to: "newOptionName" }
+
+		// A renamed value needs ChangeJS
+		ChangeJS
+		{
+			name:		"alternative"
+			jsFunction:	function(options)
+			{
+				switch(options["alternative"])
+				{
+					case "groupOneGreater":	return "greater";
+					case "groupTwoGreater":	return "less";
+					default:				return options["alternative"];
+				}
+			}
+		}
+	}
 }
 ```
+
+- **Versions** are those of the module. An upgrade is applied to files saved with `fromVersion` or older, so use the current `Version:` in `DESCRIPTION` of `master` as `fromVersion`, and the next patch version, which CI sets after the merge, as `toVersion`.
+- Have only one `Upgrade` for the same `functionName` and `fromVersion`, and add your change to it if it exists. JASP applies upgrades of later versions one after the other.
+- Changes run in the order you write them. Others are `ChangeCopy`, `ChangeSetValue`, `ChangeRemove`, with an optional `condition`. `ChangeJS` fails if the option does not exist, unless you set `isNewOption: true`. See the [upgrade guide](https://github.com/jasp-stats/jasp-desktop/blob/development/Docs/development/jasp-upgrade-qml.md).
+- Test it with a `.jasp` file saved by the old version: `jaspTools::runAnalysisFromJaspFile()` applies the upgrades.

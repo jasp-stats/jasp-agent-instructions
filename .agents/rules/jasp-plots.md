@@ -33,17 +33,38 @@ For testing plots see [testing-instructions.md](testing-instructions.md) (`expec
   myPlot$dependOn(c(.baseDependencies, "plotSpecificOption"))
   jaspResults[["myPlot"]] <- myPlot
 
-  # Build ggplot
-  plotObj <- ggplot2::ggplot(...) + ...
+  # Pretty axis breaks, with the limits at the outer breaks
+  xBreaks <- jaspGraphs::getPrettyAxisBreaks(plotData$x)
+  yBreaks <- jaspGraphs::getPrettyAxisBreaks(plotData$y)
 
-  # Add JASP theme and (plot frame b = bottom, r = right, t = top, l = left)
-  plotObj <- plotObj + 
+  # Plot frame: b = bottom, l = left, t = top, r = right
+  plotObj <- ggplot2::ggplot(plotData, ggplot2::aes(x = x, y = y)) +
+    jaspGraphs::geom_point() +
+    ggplot2::scale_x_continuous(name = gettext("Predictor"), breaks = xBreaks, limits = range(xBreaks)) +
+    ggplot2::scale_y_continuous(name = gettext("Outcome"),   breaks = yBreaks, limits = range(yBreaks)) +
     jaspGraphs::geom_rangeframe(sides = "bl") +
     jaspGraphs::themeJaspRaw()
 
   myPlot$plotObject <- plotObj
 }
 ```
+
+Look for a ready-made plot in jaspGraphs first: `plotQQnorm()`, `jaspHistogram()`, `JASPScatterPlot()`, `ggMatrixPlot()`, `PlotPriorAndPosterior()`, `PlotRobustnessSequential()`, `descriptivesPlot()`. Discrete colours: `jaspGraphs::scale_JASPcolor_discrete()`, `scale_JASPfill_discrete()`.
+
+### Plot recipes
+
+A ggplot object is saved in the `.jasp` file with its data and environment, which can be large. Where the plot comes from one function in a package, newer modules store only the call:
+
+```r
+myPlot$plotObject <- jaspGraphs::createJaspPlotRecipe(
+  "jaspGraphs::plotQQnorm",          # or a function of the module: "jaspMyModule:::.myPlotFun"
+  list(residuals = residuals, ablineColor = "darkred")
+)
+```
+
+- The function must be in a package namespace, not a local one. Its arguments must be plain data: no functions, environments or fitted models.
+- JASP calls the function again when it draws the plot, so it must not depend on anything but its arguments, such as random numbers.
+- This needs jaspGraphs and jaspBase versions that know recipes. Check that `renv.lock` has them, or that the module uses recipes already.
 
 ---
 
@@ -54,17 +75,14 @@ Wrap plot construction in `try()` and display the error on the plot element:
 ```r
 plotOut <- try(.makePlot(fit, options))
 
-if (inherits(plotOut, "try-error")) {
-  myPlot <- createJaspPlot(title = gettext("My Plot"))
-  myPlot$dependOn(dependencies)
-  myPlot$setError(plotOut)
-  jaspResults[["myPlot"]] <- myPlot
-  return()
-}
-
 myPlot <- createJaspPlot(title = gettext("My Plot"), width = w, height = h)
-myPlot$plotObject <- plotOut
+myPlot$dependOn(dependencies)
 jaspResults[["myPlot"]] <- myPlot
+
+if (jaspBase::isTryError(plotOut))
+  myPlot$setError(jaspBase::.extractErrorMessage(plotOut))
+else
+  myPlot$plotObject <- plotOut
 ```
 
 ---

@@ -18,7 +18,7 @@ For comprehensive guidance on specific topics, read the corresponding rule file 
 - **[Plots](.agents/rules/jasp-plots.md)** - Plot lifecycle, composite plots, subgroup/facet patterns. Read when working on `R/*.R`.
 - **[Containers & Errors](.agents/rules/jasp-containers-and-errors.md)** - Container patterns, HTML output, error handling. Read when working on `R/*.R`.
 - **[QML Interface Development](.agents/rules/qml-instructions.md)** - QML controls, validation, bindings, and UI patterns. Read when working on `inst/qml/*.qml`.
-- **[Testing & Test Writing](.agents/rules/testing-instructions.md)** - Test framework, snapshots, and test workflow. Read when working on `tests/testthat/*.R`.
+- **[Testing & Test Writing](.agents/rules/testing-instructions.md)** - Test framework, snapshots and their review, test workflow. Read when working on `tests/testthat/*.R`.
 - **[Translation (i18n)](.agents/rules/translation-instructions.md)** - gettext/gettextf/qsTr usage, formatting, plurals. Read when working on `R/*.R`, `inst/qml/*.qml`, or `po/`.
 - **[Output Structure](.agents/rules/jasp-output-structure.md)** - Reading/testing serialized output (containers, tables, plots, state). Read when working on `tests/testthat/*.R` or `R/*.R`.
 - **[Git Workflow](.agents/rules/git-workflow.md)** - Commit conventions, branch strategy, PR guidelines. Read before any git operations.
@@ -69,31 +69,24 @@ Rscript --no-init-file -e 'source(".agents/r-preamble.R"); reinstallModule(); ag
 
 Run via Rscript, sourcing the preamble first:
 
-**Agent-optimized** (preferred -- compact output, returns queryable result object):
+**Agent-optimized** (preferred):
 
 ```r
-# Full test suite -- returns rich S3 result object
+# Full test suite
 x <- agentTestAll()
 
 # Specific analysis tests
 x <- agentTestAnalysis("AnalysisName")
 ```
 
-These return a `jaspAgentTestResults` object. Console output is a compact one-line summary:
-```
-== Test Results == FAIL: 0 | WARN: 0 | SKIP: 2 | PASS: 72 | Time: 3.6s
-```
-
-Query the result object directly:
+Both print a one-line summary and return an object to query:
 ```r
-x$status        # 0 = all passed, 1 = failures
-x$summary       # list(fail, warn, skip, pass, time)
-x$failures      # data.frame: module | file | test | message
-x$warnings      # data.frame: module | file | test | message
-x$skips         # data.frame: module | file | test | reason
-x$tests         # data.frame: all tests with module | file | context | test | passed | failed | ...
-x$errorModules  # named character vector of module-level errors
-x$logFile       # path to detailed JSON log (with backtraces)
+x$status          # 0 = all passed, 1 = failures
+x$summary         # list(fail, warn, skip, pass, time, ...)
+x$failures        # data.frame: module | file | test | message (also x$warnings, x$skips, x$tests)
+x$errorModules    # named character vector of module-level errors
+x$logFile         # path to detailed JSON log (with backtraces)
+x$snapshotReviews # path to an HTML report, if snapshots are new or changed
 ```
 
 **Human-oriented** (verbose output, for interactive use):
@@ -109,18 +102,17 @@ testAnalysis("AnalysisName")
 - Analysis names are the `func` values in `inst/Description.qml`, without `Internal`
 - Some tests skip on certain platforms (e.g., Windows) -- expected
 - Some stderr noise (ggplot messages, tryCatch errors) may leak through -- expected and minor
-- **Long runs:** `agentTestAll()` takes 180-300+ seconds. Never cancel it; see [testing-instructions.md](.agents/rules/testing-instructions.md)
 
 **See [testing-instructions.md](.agents/rules/testing-instructions.md) for detailed test writing guidelines, snapshots, and workflows.**
 
 ### Running a Specific Analysis
 
-**With built-in debug dataset:**
+**With a built-in dataset** (`"test.csv"`, or `"debug.csv"` for more column types):
 ```r
 options <- jaspTools::analysisOptions("AnalysisName")
 options$someOption <- value
 set.seed(1)
-results <- jaspTools::runAnalysis("AnalysisName", "debug.csv", options, view = FALSE)
+results <- jaspTools::runAnalysis("AnalysisName", "test.csv", options, view = FALSE)
 ```
 
 **From a .jasp file** (an example, or the file a user sent to report a bug):
@@ -153,9 +145,9 @@ Both ways load only the first dataset of the file. An analysis that uses another
 Always set `view = FALSE` when running `runAnalysis()` manually. This avoids HTML generation; inspect the returned R object instead.
 
 After `runAnalysis()`, check:
-- `results$status` -- `"complete"` or `"fatalError"`
+- `results$status` -- `"complete"`, `"validationError"` (failed input check) or `"fatalError"` (crash)
 - `results$results` -- nested list of output containers, tables, plots
-- `results$results$errorMessage` -- if status is fatalError
+- `results$results$errorMessage` -- if the status is not `"complete"`
 
 ### Finding Analysis Names
 
@@ -163,14 +155,21 @@ After `runAnalysis()`, check:
 
 ### Test Snapshots
 
-- Snapshots stored in `tests/testthat/_snaps/`
-- **NEVER automatically accept snapshot changes** -- always notify user for manual inspection
-- When a snapshot is newly created, inform the user
+References of tables, HTML output and plots are in `tests/testthat/_snaps/`. New and changed snapshots fail the test and wait for a review by a person.
+
+- **NEVER accept snapshots yourself.** Give the user the report in `x$snapshotReviews` and explain each change. See [testing-instructions.md](.agents/rules/testing-instructions.md)
+
+### Generated Files
+
+Do not edit these by hand:
+- `R/*Wrapper.R` -- the R syntax of each analysis. CI regenerates them from the QML forms on `master`
+- `man/*.Rd`, and `NAMESPACE` if its first line says it was generated by roxygen2 -- use `#' @export` and `roxygen2::roxygenise()`. A hand-written `NAMESPACE` needs an `export()` line for each new analysis
+- `po/`, `inst/po/`, `inst/qml/translations/` -- Weblate and CI update them
 
 ### Repository Structure
 ```
 /
-├── R/                           # Backend R analysis functions
+├── R/                           # Backend R analysis functions, generated *Wrapper.R
 ├── inst/
 │   ├── qml/                     # QML interface definitions
 │   ├── Description.qml          # Title, R function and QML form of each analysis
@@ -189,13 +188,15 @@ After `runAnalysis()`, check:
 ├── .github/workflows/           # CI/CD automation
 ├── DESCRIPTION                  # R package metadata
 ├── NAMESPACE                    # Exported analysis names
+├── NEWS.md                      # Changelog for users
 └── renv.lock                    # R dependency lockfile
 ```
 
 ### Key Files to Check After Changes
 - Always check corresponding test file in `tests/testthat/` when modifying R functions
 - For released analyses, update `inst/Upgrades.qml` when renaming QML options to maintain backward compatibility. For unreleased analyses, keep only the current QML/R names.
-- Keep `NEWS.md` entries short and user-facing: a few bullets per release, matching the length and tone of earlier entries, without implementation details.
+- Add every change that users notice to `NEWS.md`: one short bullet in the top section `# <module> (development version)`, under `## Added`, `## Changed`, `## Fixed` or `## Deprecated / Removed`, with the issue link at the end of the line and without implementation details.
+- Leave `Version:` in `DESCRIPTION` alone unless asked: CI raises the last number after each merge. It must have exactly three numbers (`x.y.z`).
 
 ## Critical Safety Rules
 
@@ -209,12 +210,12 @@ After `runAnalysis()`, check:
 
 ### Dependencies
 - Avoid new dependencies -- re-implement simple functions instead of importing a whole package
-- If a new dependency is truly needed, add it to DESCRIPTION and update renv.lock
+- If a new dependency is truly needed, ask the user, add it to `DESCRIPTION`, and update `renv.lock` without touching unrelated packages
 
 ### QML Interface Rules
 - QML interfaces in `inst/qml/` define user-facing options passed to R functions
 - Each analysis links: `inst/Description.qml` -> `inst/qml/` -> `R/` functions
-- QML elements use `name` (camelCase internal) and `title`/`label` (user-facing)
+- QML elements use `name` (camelCase internal) and `title`/`label` (user-facing). New names follow the [option name guide](https://github.com/jasp-stats/jasp-desktop/blob/development/Docs/development/guide-option-names.md)
 - QML `name` values are the exact R option API. When changing option names, update R reads and dependency vectors to the current names; do not keep old aliases for unreleased analyses.
 - Keep maintainable imported QML components when they reduce duplication/clutter. Do not inline or flatten QML solely because `jaspTools::analysisOptions()` cannot see imported components or dynamic bindings.
 - Verify QML/R option contracts with source-aware checks across the main QML file and imported components; when tests need defaults tooling cannot derive, pass explicit GUI-equivalent options instead of adding R defaults.
@@ -252,15 +253,19 @@ After `runAnalysis()`, check:
 - For multiple arguments, use `%1$s`, `%2$s` format for translator clarity
 - Use `ngettext()` for singular/plural forms
 - Never mark empty strings for translation
-- Use UTF-8 encoding for non-ASCII characters: `\u03B2` for beta
+- Write non-ASCII characters as escapes, and pass symbols as arguments: `gettextf("McDonald's %s", "\u03C9")`
 - Double `%` characters in format strings: `gettextf("%s%% CI for Mean")`
 
 **See [translation-instructions.md](.agents/rules/translation-instructions.md) for comprehensive i18n guidelines including QML qsTr(), R gettext/gettextf/ngettext, formatting rules, and Weblate workflow.**
 
 ## CI/CD Pipeline
-- GitHub Actions in `.github/workflows/unittests.yml` runs on every push
-- Triggers on changes to R, test, or package files
-- Uses jasp-stats/jasp-actions reusable workflow
+
+The workflows in `.github/workflows/` call reusable ones in jasp-stats/jasp-actions. Not every module has all of them:
+- `unittests.yml` -- the tests on macOS, Windows and Linux with the packages of `renv.lock`, for pull requests that change R, tests or package files. One more job with the newest packages may fail
+- `i18nCheck.yml` -- checks the translation calls in R and QML
+- `remind-news.yml` -- comments on a pull request without a change in `NEWS.md`
+- `auto-bump-version.yml`, `update-wrappers.yml` -- commit to `master` after a merge, so pull before you start new work
+- `generate-example-tests.yml` -- adds tests for new or changed `.jasp` files
 
 ## Git Workflow
 
@@ -275,15 +280,16 @@ After `runAnalysis()`, check:
 
 1. Create R function in `R/` directory following camelCase naming
 2. Add QML interface in `inst/qml/`
-3. Define analysis in `inst/Description.qml`
+3. Define analysis in `inst/Description.qml` and export it (see [Generated Files](#generated-files))
 4. Add unit tests in `tests/testthat/`
-5. Run `agentTestAll()` to validate (300+ seconds, NEVER CANCEL)
+5. Add it to `NEWS.md`
+6. Run `agentTestAll()` to validate (300+ seconds, NEVER CANCEL)
 
 ### Modifying Existing Analysis
 
 1. Update R function maintaining existing interface
 2. Update QML if adding/changing options
-3. Update unit tests and expected results
+3. Add or update unit tests; new expected results need a review by the user
 4. Add upgrade mapping to `inst/Upgrades.qml` if renaming options for a released analysis
 5. Run tests: `agentTestAll()` (NEVER CANCEL, 300+ seconds)
 

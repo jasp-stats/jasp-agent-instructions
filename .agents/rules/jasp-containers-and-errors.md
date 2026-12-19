@@ -37,6 +37,13 @@ Containers group related output elements under a collapsible section.
 - `$position` controls display order (lower = higher on page)
 - `$dependOn()` on the container invalidates **all children** when base options change
 
+The same in short:
+
+```r
+container <- jaspResults[["myContainer"]] %setOrRetrieve%
+  createJaspContainer(gettext("My Section Title"), dependencies = .myBaseDependencies, position = 1)
+```
+
 ### Direct creation (when only one function writes to it)
 
 ```r
@@ -132,6 +139,15 @@ for (i in which(sapply(fit, jaspBase::isTryError))) {
     symbol = gettext("Error:")
   )
 }
+```
+
+### An error for a whole container
+
+`container$setError(message)` shows the message on the first element and marks all elements in the container as failed. Builders then create their empty tables and plots, and skip the rest:
+
+```r
+if (container$getError())
+  return()
 ```
 
 ### Total failure

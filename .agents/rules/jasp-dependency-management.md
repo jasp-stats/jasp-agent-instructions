@@ -33,11 +33,11 @@ Container dependencies propagate to ALL children:
 
 ```r
 container$dependOn(c("dependentVariable", "method"))     # base deps
-table$dependOn(c("showCI"))                               # additional dep
+table$dependOn(c("ci"))                                   # additional dep
 container[["myTable"]] <- table
 ```
 
-The table is invalidated if `dependentVariable`, `method`, OR `showCI` changes. Never repeat parent deps on children.
+The table is invalidated if `dependentVariable`, `method`, OR `ci` changes. Never repeat parent deps on children.
 
 This means you can put shared model-level dependencies on the container and only add output-specific deps to individual tables/plots.
 
@@ -54,7 +54,7 @@ Define at file top for reuse across builders:
 Use in builders:
 ```r
 container$dependOn(.baseDeps)                          # container holds base deps
-table$dependOn(c("showResiduals"))                     # child adds specific dep
+table$dependOn(c("residualPlot"))                      # child adds specific dep
 plot$dependOn(c(.baseDeps, .plotDeps))                 # or combine for standalone elements
 ```
 
@@ -67,16 +67,16 @@ Keep dependency vectors comprehensive -- missing a dependency means stale output
 When different analysis modes need different dependency sets:
 ```r
 if (options[["variant"]] == "classical") {
-    fitState$dependOn(.classicalDeps)
+  fitState$dependOn(.classicalDeps)
 } else {
-    fitState$dependOn(.bayesianDeps)
+  fitState$dependOn(.bayesianDeps)
 }
 ```
 
 Or combine dynamically:
 ```r
 plot$dependOn(c(.plotDeps,
-    if (options[["variant"]] == "classical") .classicalDeps else .bayesianDeps
+  if (options[["variant"]] == "classical") .classicalDeps else .bayesianDeps
 ))
 ```
 
@@ -88,15 +88,17 @@ For containers with one child per user-selected variable, invalidate only when t
 
 ```r
 for (v in options[["variables"]]) {
-    if (!is.null(container[[v]])) next
-    plot <- createJaspPlot(title = v)
-    plot$dependOn(optionContainsValue = list(variables = v))
-    container[[v]] <- plot
-    # ... fill plot ...
+  if (!is.null(container[[v]])) next
+  plot <- createJaspPlot(title = v)
+  plot$dependOn(optionContainsValue = list(variables = v))
+  container[[v]] <- plot
+  # ... fill plot ...
 }
 ```
 
 If the user removes variable `"x"` from the list, only `container[["x"]]` is NULLed. Other children survive.
+
+For options nested in a `ComponentsList` or `TabView`, name the path: `$dependOn(nestedOptions = c("models", "1", "syntax"))`, or a list of such paths.
 
 ---
 

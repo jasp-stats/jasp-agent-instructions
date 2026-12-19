@@ -70,7 +70,7 @@ When no .jasp file is provided, **search test files first**. Test files contain 
 
 2. **Determine the input pattern** used in the test. Tests use one of two patterns:
 
-   **Pattern 1 — .jasp file** (look for `runAnalysisFromJaspFile`, `analysisOptions(jaspFile)` or `extractDatasetFromJASPFile`): run that file as in Option A.
+   **Pattern 1 — .jasp file** (look for `examplePath`, `runAnalysisFromJaspFile`, `runAnalysisSyntax` or `analysisOptions(jaspFile)`; all `test-library-*`, `test-verified-*` and `test-other-*` files): run that file as in Option A.
 
    **Pattern 2 — inline options** (look for `analysisOptions("AnalysisName")` with explicit option assignments):
    ```r
@@ -80,12 +80,12 @@ When no .jasp file is provided, **search test files first**. Test files contain 
    options$group      <- "contBinom"     # copy from test
    # ... copy ALL option assignments from the test ...
    set.seed(1)
-   results <- jaspTools::runAnalysis("AnalysisName", "debug.csv", options, view = FALSE)
+   results <- jaspTools::runAnalysis("AnalysisName", "test.csv", options, view = FALSE)   # the dataset of the test
    ```
 
 3. **Modify options** to match the bug-triggering scenario (e.g., enable/disable specific checkboxes).
 
-4. **Verify reproduction**: Check that the issue is reproduced — this could be a `"fatalError"` status, an error message in a specific output element, incorrect values, missing output, etc., depending on what the user reported.
+4. **Verify reproduction**: Check that the issue is reproduced — this could be a `"fatalError"` or `"validationError"` status, an error message in a specific output element, incorrect values, missing output, etc., depending on what the user reported.
 
 #### Option C: Build options from scratch (last resort)
 
@@ -93,12 +93,12 @@ Only when no tests or examples exist:
 
 ```r
 options <- jaspTools::analysisOptions("AnalysisName")
-# Set required inputs — check .robttCheckReady() or equivalent readiness function
+# Set required inputs — check the readiness condition of the analysis (often `ready` or `.isReady()`)
 # to discover which options must be non-empty
 options$dependent <- "contNormal"
 options$group     <- "contBinom"
 set.seed(1)
-results <- jaspTools::runAnalysis("AnalysisName", "debug.csv", options, view = FALSE)
+results <- jaspTools::runAnalysis("AnalysisName", "test.csv", options, view = FALSE)
 ```
 
 **Tip**: `jaspTools::analysisOptions("AnalysisName")` returns all options with their QML defaults. Inspect it with `str(options)` to understand available options and their types.

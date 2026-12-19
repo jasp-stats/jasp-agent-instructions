@@ -11,7 +11,9 @@ paths:
 
 **ALL user-visible text must be wrapped for translation.**
 
-This module is translated into multiple languages via Weblate integration.
+This module is translated into multiple languages via Weblate integration. Translators see each string alone, without its context. So keep sentences whole, and never build them from translated pieces with `paste()`.
+
+Reference: [translation in JASP](https://github.com/jasp-stats/jasp-desktop/blob/development/Docs/development/translate.md). In CI, `i18nCheck.yml` fails for an empty `gettext()`, several placeholders without numbers, numbering that does not start at `%1$s`, a `%` in `gettext()`, and a link inside a translated string.
 
 ## 2) R Code Translation
 
@@ -43,9 +45,19 @@ label <- gettextf("%s%% CI for Mean Difference", 100 * alpha)
 ```r
 msg <- sprintf(ngettext(n,
                         "%d observation removed",
-                        "%d observations removed",
-                        domain = "R-<moduleName>"),
+                        "%d observations removed"),
                n)
+```
+
+### No nested calls:
+```r
+# WRONG
+gettextf("Conditional %s plots", gettext("prior"))
+
+# CORRECT - whole strings, because the grammar differs between languages
+switch(type,
+  prior     = gettext("Conditional prior plots"),
+  posterior = gettext("Conditional posterior plots"))
 ```
 
 ### Column overtitles with dynamic content:
@@ -73,6 +85,12 @@ CheckBox
     info:  qsTr("Display confidence intervals for effect sizes")
   }
 }
+```
+
+### Dynamic text and links:
+```qml
+label: qsTr("Group %1 of %2").arg(index).arg(total)
+info:  qsTr("See the <a href='%1'>documentation</a>.").arg("https://example.org")
 ```
 
 ### For groups and sections:
@@ -143,7 +161,7 @@ DropDown
 ### DON'T wrap for translation:
 - ❌ Empty strings: `""` (NEVER mark for translation)
 - ❌ Variable names (internal identifiers)
-- ❌ Statistical symbols: `"β"`, `"p"`, `"t"`, `"df"`
+- ❌ Symbols alone: `"\u03B2"` (β), `"p"`, `"t"`, `"df"`
 - ❌ Mathematical expressions
 - ❌ Code or syntax
 - ❌ File paths
@@ -158,10 +176,11 @@ gettextf("Mean difference is %s with SE = %s", mean, se)
 ```
 
 ### Special characters:
+Write non-ASCII characters in R and QML as `\uXXXX`. In R, pass symbols as arguments instead of putting them into the translated string:
 ```r
-# Use UTF-8 escape sequences for non-ASCII
-label <- gettext("Cram\u00E9r's V")  # Cramér's V
-symbol <- gettext("\u03B2")          # β (beta)
+label  <- gettextf("Hypothesized rate (%s)", "\u03BB\u2080")
+symbol <- "\u03B2"                        # a symbol alone needs no translation
+xName  <- bquote(paste(.(gettext("Population proportion")), ~theta))
 ```
 
 ### Percentage signs in format strings:
@@ -183,18 +202,14 @@ label <- gettextf("%s%% CI", 95)
 5. Translation files synced back to repository automatically
 6. `.github/workflows/translations.yml` handles automation
 
-### Translation files location:
+### Translation files:
 ```
-po/                    # R translation files
-inst/qml/translations/ # QML translation files (if exists)
+po/                    # Sources of the R and QML translations (R-*.po, QML-*.po, *.pot)
+inst/po/               # Compiled R translations
+inst/qml/translations/ # Compiled QML translations
 ```
 
-### Manual updates (rare):
-Usually handled automatically, but if needed:
-```bash
-# Update R translations (done by translation workflow)
-# Don't manually edit .po files unless absolutely necessary
-```
+All of them are generated. Do not edit or regenerate them in a pull request that changes code.
 
 ## 6) Testing Translations
 
@@ -239,19 +254,10 @@ label <- gettextf("%s%% Confidence Interval", 95)
 
 ## 8) Translation Context
 
-For ambiguous terms, consider adding comments:
-```r
-# "Mean" as in average (not "mean" as in unkind)
-columnTitle <- gettext("Mean")
-
-# "Scale" as in measurement scale (not fish scales)
-fieldLabel <- qsTr("Scale variable")
-```
+For ambiguous terms, use a longer string that is clear on its own: `gettext("Scale variable")` rather than `gettext("Scale")`.
 
 ## 9) Weblate Integration
 
-- Weblate repo: `<modulename>-qml` and `<modulename>-r`
-- Automated workflow: `.github/workflows/translations.yml`
-- Scheduled runs: Weekly on Saturday at 2:45 AM
-- Manual trigger: `workflow_dispatch` available
-- Translation updates automatically create commits/PRs
+- Weblate components: `<modulename>-qml` and `<modulename>-r`
+- `.github/workflows/translations.yml` extracts and compiles the strings weekly, or when started by hand (`workflow_dispatch`)
+- Weblate opens pull requests with new translations

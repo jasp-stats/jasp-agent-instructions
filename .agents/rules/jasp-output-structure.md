@@ -13,7 +13,7 @@ When you run it manually, use `view = FALSE` so JASP skips HTML generation and y
 ## 1) Top-Level `results` Object
 
 After `jaspTools::runAnalysis(..., view = FALSE)`, the returned list has 5 keys:
-- `status` -- `"complete"` or `"fatalError"`
+- `status` -- `"complete"`, `"validationError"` (failed input check) or `"fatalError"` (crash)
 - `results` -- nested list of all output elements (containers, tables, plots)
 - `state` -- cached figures and computed objects
 - `progress` -- progress info (usually empty after completion)
@@ -94,7 +94,6 @@ footnote$rows   -- rows it applies to (NULL = all)
 
 ### Special Row Fields
 - `.isNewGroup` -- boolean, marks visual row separator in JASP GUI
-- These appear in `expect_equal_tables` flattened output
 
 ## 5) Plots
 
@@ -120,6 +119,7 @@ results$state$figures[["plots/1.png"]]$height
 ### Plot Object Types
 - **`jaspGraphsPlot`** (R6 class) -- composite plot with `$subplots` list of ggplot objects
 - **Plain `ggplot`** -- single ggplot object (no subplots)
+- **`jaspPlotRecipe`** -- a function reference and its arguments, drawn when needed. `jaspGraphs::materializeJaspPlotRecipe(obj)` gives the plot
 
 ### Retrieving Plot for Testing
 ```r
@@ -134,29 +134,21 @@ jaspTools::expect_equal_plots(testPlot, "snapshot-name")
 - `state$other` -- named list of cached R objects (keyed by "state_N")
   - Used by `createJaspState()` for caching expensive computations between output elements
 
-## 7) Testing Utilities
+## 7) In Tests
 
-### `expect_equal_tables(table_data, reference_list)`
-1. Takes `table$data` (list of row-lists)
-2. Flattens via `unname(unlist(rows))` -- row-by-row, fields in alphabetical order within each row
-3. Converts numeric strings back to numbers via `charVec2MixedList`
-4. Replaces unicode characters with `<unicode>` placeholder
-5. Compares element-by-element against flat reference list
+- **Tables:** `jaspTools::expect_snapshot_table(tableNode, "name")` takes the complete table node.
+- **HTML:** `jaspTools::expect_snapshot_html(htmlNode, "name")`.
+- **Plots:** `jaspTools::expect_equal_plots(plotObject, "name")`. Each subplot of a `jaspGraphsPlot` gets its own reference, `name-subplot-1`, `name-subplot-2`, ...
 
-**Reference list format:** Single flat `list(...)` with all values row-by-row, fields alphabetically sorted:
+Older tests call `jaspTools::expect_equal_tables(tableNode[["data"]], list(...))`. The flat list holds the values row by row, with the fields of each row in alphabetical order:
 ```r
-# For a table with fields: df, est, name, pval (alphabetical)
-# Row 1: df=9, est=-0.69, name="Intercept", pval=0.50
-# Row 2: df=9, est=0.29, name="Slope", pval=0.01
-jaspTools::expect_equal_tables(table_data,
+# Fields: df, est, name, pval
+jaspTools::expect_equal_tables(table[["data"]],
   list(9, -0.69, "Intercept", 0.50,   # row 1
        9, 0.29, "Slope", 0.01))       # row 2
 ```
 
-### `expect_equal_plots(plot_obj, snapshot_name)`
-- If `jaspGraphsPlot`: splits into subplots, each compared via `vdiffr::expect_doppelganger` with name `"snapshot-name-subplot-N"`
-- If plain `ggplot`: compared directly via `vdiffr::expect_doppelganger`
-- SVG snapshots stored in `tests/testthat/_snaps/`
+How to write tests and review snapshots: [testing-instructions.md](testing-instructions.md).
 
 ## 8) Quick Reference: Navigating Results
 
@@ -165,11 +157,11 @@ jaspTools::expect_equal_tables(table_data,
 results <- jaspTools::runAnalysis("AnalysisName", dataset, options, view = FALSE)
 
 # Check status
-results$status  # "complete" or "fatalError"
-results$results$errorMessage  # if fatalError
+results$status  # "complete", "validationError" or "fatalError"
+results$results$errorMessage  # unless complete
 
-# Get table data (for expect_equal_tables)
-results[["results"]][["containerName"]][["collection"]][["containerName_tableName"]][["data"]]
+# Get a table (for expect_snapshot_table); its rows are in [["data"]]
+table <- results[["results"]][["containerName"]][["collection"]][["containerName_tableName"]]
 
 # Get plot object (for expect_equal_plots)
 plotKey <- results[["results"]][["plotName"]][["data"]]
