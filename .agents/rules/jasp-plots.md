@@ -79,10 +79,12 @@ myPlot <- createJaspPlot(title = gettext("My Plot"), width = w, height = h)
 myPlot$dependOn(dependencies)
 jaspResults[["myPlot"]] <- myPlot
 
-if (jaspBase::isTryError(plotOut))
+if (jaspBase::isTryError(plotOut)) {
   myPlot$setError(jaspBase::.extractErrorMessage(plotOut))
-else
-  myPlot$plotObject <- plotOut
+  return()
+}
+
+myPlot$plotObject <- plotOut
 ```
 
 ---

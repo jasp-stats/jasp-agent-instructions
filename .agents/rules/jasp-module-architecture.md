@@ -150,11 +150,13 @@ If a form uses `dataSetSelectionOption`, the analysis needs a fourth argument, `
 
 ```r
 MyAnalysis <- function(jaspResults, dataset, options, datasets) {
-  key   <- as.character(options[["dataSetA"]][["value"]])
+  key   <- tail(unlist(options[["dataSetA"]]), 1) # a list in JASP, a plain string in R syntax
   slice <- datasets[[key]]
   # ...
 }
 ```
+
+Test such an analysis in JASP itself: in headless R, variables from any dataset but the first do not match the column names of their slice (jaspSyntax 1.4.8).
 
 Details: [multi-dataset analyses](https://github.com/jasp-stats/jasp-desktop/blob/development/Docs/development/multi-dataset-analyses.md).
 
@@ -328,6 +330,6 @@ Upgrades
 ```
 
 - **Versions** are those of the module. An upgrade is applied to files saved with `fromVersion` or older, so use the current `Version:` in `DESCRIPTION` of `master` as `fromVersion`, and the next patch version, which CI sets after the merge, as `toVersion`.
-- Have only one `Upgrade` for the same `functionName` and `fromVersion`, and add your change to it if it exists. JASP applies upgrades of later versions one after the other.
-- Changes run in the order you write them. Others are `ChangeCopy`, `ChangeSetValue`, `ChangeRemove`, with an optional `condition`. `ChangeJS` fails if the option does not exist, unless you set `isNewOption: true`. See the [upgrade guide](https://github.com/jasp-stats/jasp-desktop/blob/development/Docs/development/jasp-upgrade-qml.md).
-- Test it with a `.jasp` file saved by the old version: `jaspTools::runAnalysisFromJaspFile()` applies the upgrades.
+- Have only one `Upgrade` for the same `functionName` and `fromVersion`, and add your change to it if it exists. With two, neither is applied. JASP applies upgrades of later versions one after the other.
+- Changes run in the order you write them. Others are `ChangeCopy`, `ChangeSetValue`, `ChangeRemove`, with an optional `condition`. `ChangeJS` is skipped if the option does not exist, unless you set `isNewOption: true`. See the [upgrade guide](https://github.com/jasp-stats/jasp-desktop/blob/development/Docs/development/jasp-upgrade-qml.md).
+- Test it with a `.jasp` file saved by the old version: `jaspTools::runAnalysisFromJaspFile()` applies the upgrades. Compare the results, because headless R reports neither a skipped change nor a duplicate `Upgrade`.
