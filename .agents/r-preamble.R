@@ -22,12 +22,18 @@ suppressMessages({
 })
 
 # Install the module again after a change. Unlike renv::install("."), this works offline and does not touch other
-# packages. A failed installation is an error, so nothing runs with the old code.
+# packages. Unlike install.packages(), it shows why an installation failed.
 reinstallModule <- function() {
-  withCallingHandlers(
-    utils::install.packages(".", repos = NULL, type = "source", quiet = TRUE),
-    warning = function(w) stop(conditionMessage(w), call. = FALSE)
-  )
+  libraries <- Sys.getenv("R_LIBS", NA)
+  Sys.setenv(R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep))
+  on.exit(if (is.na(libraries)) Sys.unsetenv("R_LIBS") else Sys.setenv(R_LIBS = libraries))
+  output <- suppressWarnings(system2(
+    file.path(R.home("bin"), "R"),
+    c("CMD", "INSTALL", "--no-multiarch", paste0("--library=", shQuote(.libPaths()[1])), "."),
+    stdout = TRUE, stderr = TRUE
+  ))
+  if (!is.null(attr(output, "status")))
+    stop("the module was not installed:\n", paste(utils::tail(output, 20), collapse = "\n"), call. = FALSE)
 }
 
 # Nothing opens by itself in the browser of the user. To show them something on purpose, call showToUser() with the

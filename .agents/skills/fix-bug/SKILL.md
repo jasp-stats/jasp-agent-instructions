@@ -55,17 +55,17 @@ Check that you see what was reported: the status, the error in an element, the w
 
 ## 4) Did anything else change?
 
-Run `reinstallModule()`, then `agentTestAnalysis("AnalysisName")`, and `agentTestAll()` at the end. Compare with a run from before your change: failures that were there already are not yours, but the user should know them.
+Run `reinstallModule()`, then `agentTestAnalysis("AnalysisName")`, and `agentTestAll()` at the end. If tests fail that your change should not touch, run them without it too (`git stash push R inst`, install, test, `git stash pop`, install): failures that were there already are not yours, but the user should know them.
 
 A failing protected test means that the fix is wrong, until you can show that the test is. See [Protected tests](../../rules/testing-instructions.md#protected-tests).
 
 ## 5) What else does the change affect?
 
-Tests do not cover everything. Go through this list, and write down what you checked:
+Tests do not cover everything. Go through the whole list. Never write "not affected" from memory: run the search or the analysis, and keep what it showed for the briefing.
 
-- **Everyone who uses the code you changed:** `grep -rn "<function>" R/`. Shared functions (files named `common*`, `*Common()`) serve several analyses. Run each of them once with `agentRunAnalysis()`.
+- **Everyone who uses the code you changed:** for each function that you changed, `grep -rn "<function>" R/`, and the same for the functions that call it, until you reach the analyses. Shared functions are often in the file of one analysis. Run each analysis that you reach once with `agentRunAnalysis()`.
 - **The same mistake elsewhere:** the Bayesian or classical twin of the analysis, its other designs, code that was copied.
-- **Other modules:** `gh search code --owner jasp-stats "<module>::"` and `":::<function>"`.
+- **Other modules:** `gh search code --owner jasp-stats "<module>::"` shows all functions that they use, also with `:::`.
 - **Output that uses the same result:** other tables, plots, footnotes and exported columns. If a table changed, does the plot still agree with it?
 - **What is kept between runs:** if the code now reads another option, `$dependOn()` must name it. See [jasp-dependencies-and-state.md](../../guides/jasp-dependencies-and-state.md).
 - **Saved `.jasp` files and R syntax:** they break when an option, a value or a default changes. Then `inst/Upgrades.qml` is needed.
@@ -83,7 +83,7 @@ Commit as described in the [git workflow](../../guides/git-workflow.md), and bri
 - **Cause** and **fix**, in a sentence or two each.
 - **Issues** that this solves, and those that are only related.
 - **Tests:** the regression test you added, and the result of the whole suite.
-- **Consequences** that you examined: what changes for users, what you checked without finding anything, what you could not check.
+- **Consequences:** what changes for users, and one line for each point of step 5 with what you ran and what it showed. If you left a point out, say why.
 - **Changed protected tests**, if any, each with its reason and evidence.
 - **Snapshots** that wait for a review, opened with `showToUser(x$snapshotReviews)`.
 

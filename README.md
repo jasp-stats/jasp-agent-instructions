@@ -13,7 +13,7 @@ git clone https://github.com/jasp-stats/jasp-agent-instructions
 sh jasp-agent-instructions/install.sh path/to/your/modules
 ```
 
-It first asks where R and JASP are, so that agents can use them, and writes the answers to `this-computer.md` in this folder. That file is git-ignored, and every module gets its content. Edit it at any time:
+It first asks where R and JASP are, so that agents can use them, and writes the answers to `this-computer.md` in this folder. That file is git-ignored, and every module gets its content. Edit it at any time, also to add other things that agents should know about this computer:
 
 ```
 - Rscript: `C:/Program Files/R/R-4.5.2/bin/Rscript.exe`

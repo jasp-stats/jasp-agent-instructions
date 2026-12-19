@@ -25,7 +25,7 @@ Every `Rscript` call is a new process, so source the preamble first. For more th
 Rscript --no-init-file -e 'source(".agents/r-preamble.R"); agentTestAnalysis("AnalysisName")'
 ```
 
-After each change to R or QML, call `reinstallModule()` first, in the same or an earlier call. Do not use `devtools::load_all()`: every analysis then fails with "Cannot create QML Form".
+After each change to R or QML, call `reinstallModule()` first, in the same or an earlier call. Run nothing else in R at the same time, because an installation fails while another process uses the module. Do not use `devtools::load_all()`: every analysis then fails with "Cannot create QML Form".
 
 ```r
 options <- analysisOptions("AnalysisName")    # the defaults of the QML form
@@ -52,7 +52,7 @@ x <- agentTestAnalysis("AnalysisName")   # while you work
 x <- agentTestAll()                      # before you start, and at the end
 ```
 
-Both print a summary. `x$failures`, `x$warnings` and `x$logFile` have the details. The whole suite takes 5 minutes or more. **Never cancel it.**
+Both print a summary. `x$failures`, `x$warnings` and `x$logFile` have the details. The whole suite takes 5 minutes or more, and prints little before the end. **Never cancel it.**
 
 There are four groups of tests, in files named `test-<group>-<name>.R`:
 

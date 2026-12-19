@@ -52,7 +52,7 @@ Never add a protected test by yourself either. Suggest it, and let a person prov
 
 Add tests here for every bug you fix, and for new output, options and calculations. Change or remove them when the behaviour they describe changes on purpose, and say so in the briefing.
 
-- One file per analysis, with the name of the analysis in lower case. `agentTestAnalysis()` finds it by this name, and other files by a `runAnalysis("AnalysisName"` in them.
+- One file per analysis, with the name of the analysis in lower case. `agentTestAnalysis()` finds it by this name, and other files by a `runAnalysis("AnalysisName"` in them. A bug in several analyses gets a test in the file of each.
 - The title says what must hold, with the link of the issue: `test_that("CI is missing, not wrong, for one observation (jasp-issues#1234)", ...)`.
 - Make sure that the test fails without your change.
 - Check what the bug was about, not the whole output. A test that checks one value or message needs no snapshot, and does not fail when something else changes.
