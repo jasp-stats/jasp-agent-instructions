@@ -1,7 +1,7 @@
 #!/bin/sh
 # Copies the shared agent files into a checkout of a JASP module.
 #
-#   sh deploy.sh [module-folder]
+#   sh deploy.sh [--status] [module-folder]
 #
 # The git hooks written by install.sh call this after a clone, pull, branch
 # switch or new worktree, so it always exits with 0: a problem here must not
@@ -11,17 +11,20 @@
 # module-files/gitignore. On a branch without that block, the files deployed
 # earlier are removed again.
 
+inspect=
+if [ "$1" = --status ]; then inspect=1; shift; fi
 say() { echo "jasp-agent-instructions: $*" >&2; }
-fail() { say "nothing changed in $module: $*"; exit 0; }
+fail() { say "nothing changed in $module: $*"; [ -z "$inspect" ] || exit 1; exit 0; }
 
 src=$(cd "$(dirname "$0")" && pwd) || exit 0
+[ -z "$inspect" ] || hook_src=$(printf '%s' "$src" | sed "s/'/'\\\\''/g")
 if [ "$1" = --hook ]; then
   [ "$4" = 0 ] && exit 0 # checkout of single files, not of a branch
   set -- .
 fi
 unset $(git rev-parse --local-env-vars) # git sets these inside hooks
 
-cd "${1:-.}" 2>/dev/null && top=$(git rev-parse --show-toplevel 2>/dev/null) && cd "$top" || exit 0
+cd "${1:-.}" 2>/dev/null && top=$(git rev-parse --show-toplevel 2>/dev/null) && cd "$top" || { [ -z "$inspect" ] && exit 0; fail "expected a git checkout"; }
 state=$(git rev-parse --absolute-git-dir)/jasp-agent-files # one per worktree
 stage=$state/stage
 manifest=$state/manifest # "<hash> <path>" of every file as it was deployed
@@ -29,6 +32,18 @@ module=$(basename "$top")
 
 enabled=
 [ -f inst/Description.qml ] && grep -q '^# JASP agent files:' .gitignore 2>/dev/null && enabled=1
+if [ -n "$inspect" ]; then
+  echo "Module: $module"
+  echo "Instructions source: $(git -C "$src" rev-parse --short HEAD) (local index)"
+  [ -f inst/Description.qml ] || fail "missing inst/Description.qml"
+  [ -n "$enabled" ] || fail "module has not opted in"
+  # Compare against a copy of the manifest. Never touch the real deployment state.
+  state=$(mktemp -d) || exit 1
+  trap 'rm -rf "${state:?}"' EXIT
+  stage=$state/stage
+  if [ -f "$manifest" ]; then cp "$manifest" "$state/manifest" || exit 1; fi
+  manifest=$state/manifest
+fi
 [ -n "$enabled" ] || [ -f "$manifest" ] || exit 0
 src=$(cd "$src" && git rev-parse --show-toplevel) || exit 0 # D:/... on Windows
 
@@ -134,6 +149,37 @@ awk '
     }
   }
 ' "$state/tracked" "$manifest" "$state/current" "$state/new" > "$state/actions" || fail "could not compare the files"
+
+if [ -n "$inspect" ]; then
+  for hook in post-checkout post-merge; do
+    file=$(git rev-parse --git-path "hooks/$hook")
+    status=missing
+    if [ -f "$file" ]; then
+      status="custom or different source"
+      if grep -F "$hook_src/deploy.sh" "$file" | grep -qF '# jasp-agent-instructions'; then
+        status=configured
+        [ -x "$file" ] || status="not executable"
+      fi
+    fi
+    echo "$hook: $status"
+  done
+  grep -qF '@.agents/AGENTS.md' AGENTS.md 2>/dev/null || echo "Missing shared import in AGENTS.md"
+  awk '$1 == "keep" {print "Local edit or linked path:", $NF}
+       $1 != "same" {count[$1]++}
+       END {printf "Deployment: %d to copy, %d to remove, %d kept, %d tracked\n",
+                   count["copy"], count["remove"], count["keep"], count["tracked"]}' "$state/actions"
+  [ "$(wc -l < "$state/wanted")" -eq "$(wc -l < "$state/staged")" ] || echo "Some agent files are not ignored"
+  for label in Rscript JASP "JASP development build"; do
+    program=$(awk -F'\140' -v label="$label" '$1 == "- " label ": " {print $2; exit}' "$stage/.agents/AGENTS.md")
+    if [ -z "$program" ] && [ "$label" = Rscript ]; then program=$(command -v Rscript); fi
+    if [ -z "$program" ]; then echo "$label: not configured"
+    elif [ -f "$program" ]; then echo "$label: $program"
+    else echo "$label: missing ($program)"; fi
+  done
+  echo "qmllint: $(command -v qmllint || echo 'unavailable (optional)')"
+  echo "R setup: not run by --status"
+  exit 0
+fi
 
 copied=0 removed=0 kept= tracked= failed=
 rm -f "$state/manifest.new"

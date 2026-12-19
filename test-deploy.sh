@@ -105,6 +105,21 @@ echo '- Rscript: `/opt/R/bin/Rscript`' > source/this-computer.md
 deploy pulled
 check "paths of this computer are deployed" test "$(tail -n 1 pulled/.agents/AGENTS.md)" = '- Rscript: `/opt/R/bin/Rscript`'
 check "and not committed with the instructions" clean source
+sh source/deploy.sh --status pulled > report
+check "status finds both hooks"         test "$(grep -c ': configured$' report)" = 2
+check "status checks configured paths"  grep -Fq '/opt/R/bin/Rscript' report
+check "status finds current deployment" grep -q '0 to copy, 0 to remove, 0 kept, 0 tracked' report
+cp pulled/.git/jasp-agent-files/manifest before-status
+echo local >> pulled/.agents/AGENTS.md
+rm pulled/.agents/setup.R
+sh source/deploy.sh --status pulled > report
+check "status identifies local edits"   grep -q 'Local edit or linked path: .agents/AGENTS.md' report
+check "status identifies missing files" grep -q '1 to copy' report
+check "status leaves edits alone"       grep -qx local pulled/.agents/AGENTS.md
+check "status leaves missing files alone" absent pulled/.agents/setup.R
+check "status leaves manifest alone"    cmp before-status pulled/.git/jasp-agent-files/manifest
+rm pulled/.agents/AGENTS.md
+deploy pulled
 rm source/this-computer.md
 check "Claude gets the same rules"      diff -r pulled/.agents/rules pulled/.claude/rules
 check "Claude gets the same skills"     diff -r pulled/.agents/skills pulled/.claude/skills
