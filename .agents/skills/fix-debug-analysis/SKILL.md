@@ -26,7 +26,7 @@ Many bugs — especially logic errors, missing branches, wrong conditions — ar
 1. **Reproduce**: Bootstrap a `runAnalysis()` call (Step 0) and confirm the issue
 2. **Read**: Trace the code path from the entry-point function through the relevant helpers
 3. **Identify**: Look for logic errors — wrong conditions, missing option checks, incorrect branching
-4. **Fix**: Edit the source, hot-reload, and verify
+4. **Fix**: Edit the source, reinstall, and verify
 
 **Use this when**: Output is missing, wrong options are checked, a feature works in one analysis type but not another, UI options don't match R-side logic.
 
@@ -35,10 +35,10 @@ Many bugs — especially logic errors, missing branches, wrong conditions — ar
 When the bug depends on runtime values that can't be deduced from code reading alone.
 
 1. **Instrument**: Add saveRDS() before the error location
-2. **Capture**: Hot-reload and run analysis, copy debug path from console
+2. **Capture**: Reinstall and run the analysis, copy debug path from console
 3. **Inspect**: Load saved state and examine values via Rscript
 4. **Fix**: Develop and test fix using captured state
-5. **Verify**: Remove debug code, hot-reload, confirm fix works
+5. **Verify**: Remove debug code, reinstall, confirm fix works
 
 **Use this when**: Error depends on specific data values, unexpected NULL/type, dimension mismatches, or the code path is too complex to trace by reading.
 
@@ -53,15 +53,11 @@ Before debugging, you need a working `runAnalysis()` call that reproduces the er
 #### Option A: User provides a .jasp file
 
 ```r
-jaspFile <- "path/to/file.jasp"
-opts     <- jaspTools::analysisOptions(jaspFile)
-dataset  <- jaspTools::extractDatasetFromJASPFile(jaspFile)
-encoded  <- jaspTools:::encodeOptionsAndDataset(opts, dataset)
 set.seed(1)
-results  <- jaspTools::runAnalysis("AnalysisName", encoded$dataset, encoded$options, encodedDataset = TRUE, view = FALSE)
+results <- jaspTools::runAnalysisFromJaspFile("path/to/file.jasp", analysis = 1, view = FALSE)
 ```
 
-If the .jasp file contains multiple analyses, `analysisOptions()` returns a list — index with `[[1]]`, `[[2]]`, etc. Pick the analysis that matches the error context.
+`analysis` is the position or name of the analysis in the file. Pick the one that matches the error. With jaspBase before 0.20.6, use the second variant under "Running a Specific Analysis" in the main instructions, and mind its limit for files from older module versions.
 
 #### Option B: Extract from existing unit tests (most common fallback)
 
@@ -74,16 +70,7 @@ When no .jasp file is provided, **search test files first**. Test files contain 
 
 2. **Determine the input pattern** used in the test. Tests use one of two patterns:
 
-   **Pattern 1 — .jasp example file** (look for `analysisOptions(jaspFile)` or `extractDatasetFromJASPFile`):
-   ```r
-   # Copy the loading code from the test, adjusting the path for non-test context
-   jaspFile <- file.path("examples", "Example Name.jasp")
-   opts     <- jaspTools::analysisOptions(jaspFile)[[1]]  # note: may need [[1]] for multi-analysis files
-   dataset  <- jaspTools::extractDatasetFromJASPFile(jaspFile)
-   encoded  <- jaspTools:::encodeOptionsAndDataset(opts, dataset)
-   set.seed(1)
-   results  <- jaspTools::runAnalysis("AnalysisName", encoded$dataset, encoded$options, encodedDataset = TRUE, view = FALSE)
-   ```
+   **Pattern 1 — .jasp file** (look for `runAnalysisFromJaspFile`, `analysisOptions(jaspFile)` or `extractDatasetFromJASPFile`): run that file as in Option A.
 
    **Pattern 2 — inline options** (look for `analysisOptions("AnalysisName")` with explicit option assignments):
    ```r
@@ -139,15 +126,15 @@ Add saveRDS() just **before** the line that's failing:
     someVariable <- computeSomething(data, options)
 
     # DEBUG: REMOVE - save state before error
-    debug_dir <- tempdir()
+    debug_file <- tempfile("jasp_debug_", dirname(tempdir()), ".rds")
     saveRDS(list(
         someVariable = someVariable,
         relatedData = relatedData,
         fit = fit,
         options = options
         # Include ALL relevant variables
-    ), file.path(debug_dir, "debug_state.rds"))
-    message("DEBUG: Saved to ", file.path(debug_dir, "debug_state.rds"))
+    ), debug_file)
+    message("DEBUG: Saved to ", debug_file)
 
     # The line that's failing
     processData(someVariable)
@@ -157,22 +144,20 @@ Add saveRDS() just **before** the line that's failing:
 **Critical rules**:
 - Always use marker comment `# DEBUG: REMOVE`
 - **Never save `jaspResults`** (crashes R)
-- Save to `tempdir()` (auto-cleanup)
+- Save to a new file in `dirname(tempdir())`, as above. R deletes `tempdir()` itself when the Rscript call ends, so the next call could not read the file
 - Include `message()` to print path to console
 - Save ALL variables that might be relevant
 
-### Step 3: Hot-Reload and Capture
+### Step 3: Reinstall and Capture
 
 ```r
 # Via Rscript
-devtools::load_all()
+reinstallModule()
 
-# Re-run the analysis (use same code that triggered original error)
-set.seed(1)
-results <- jaspTools::runAnalysis("AnalysisName", encoded$dataset, encoded$options, encodedDataset = TRUE, view = FALSE)
+# Re-run the analysis with the code from Step 0
 
 # Console output will show:
-# DEBUG: Saved to C:/Users/.../Temp/RtmpXXX/debug_state.rds
+# DEBUG: Saved to C:/Users/.../Temp/jasp_debug_1a2b3c.rds
 ```
 
 Copy the debug path from the console output.
@@ -181,7 +166,7 @@ Copy the debug path from the console output.
 
 ```r
 # Via Rscript
-debug_path <- "C:/Users/.../Temp/RtmpXXX/debug_state.rds"
+debug_path <- "C:/Users/.../Temp/jasp_debug_1a2b3c.rds"
 debug_data <- readRDS(debug_path)
 
 # Examine structure
@@ -224,30 +209,28 @@ Once fix logic works, implement it in the source file.
 
 1. Apply fix to source file
 2. **Remove all debug code** (saveRDS(), message(), and "# DEBUG: REMOVE" markers)
-3. Hot-reload and verify:
+3. Delete the captured file: `unlink(debug_path)`
+4. Reinstall and verify:
 
 ```r
 # Via Rscript
-devtools::load_all()
+reinstallModule()
 
-set.seed(1)
-results <- jaspTools::runAnalysis("AnalysisName", encoded$dataset, encoded$options, encodedDataset = TRUE, view = FALSE)
-
-# Check overall status
+# Re-run the analysis with the code from Step 0, then check overall status
 cat("Status:", results$status, "\n")
 ```
 
-4. **Verify the specific issue is resolved** — don't just check `results$status`:
+5. **Verify the specific issue is resolved** — don't just check `results$status`:
    - If the bug was missing output: confirm the output element now exists in `results$results`
    - If the bug was wrong values: check the specific table/cell values
    - If the bug was an error in a subcomponent: navigate to that component and verify no error
    - If the bug was a crash: confirm status is `"complete"`
 
-5. Search for any remaining debug code before committing:
+6. Search for any remaining debug code before committing:
 
 ```bash
 grep -r "DEBUG: REMOVE" R/
-grep -r "saveRDS.*tempdir" R/
+grep -r "saveRDS(" R/
 ```
 
 ---
@@ -273,12 +256,8 @@ grep -r "saveRDS.*tempdir" R/
 
 1. **Loaded .jasp file and reproduced error**:
    ```r
-   jaspFile <- "path/to/file.jasp"
-   opts <- jaspTools::analysisOptions(jaspFile)
-   dataset <- jaspTools::extractDatasetFromJASPFile(jaspFile)
-   encoded <- jaspTools:::encodeOptionsAndDataset(opts, dataset)
    set.seed(1)
-   results <- jaspTools::runAnalysis("AnalysisName", encoded$dataset, encoded$options, encodedDataset = TRUE, view = FALSE)
+   results <- jaspTools::runAnalysisFromJaspFile("path/to/file.jasp", analysis = 1, view = FALSE)
    # → Status: fatalError
    ```
 
@@ -289,11 +268,12 @@ grep -r "saveRDS.*tempdir" R/
    footnotes <- unique(lapply(dataList, attr, which = "footnote"))
 
    # DEBUG: REMOVE
+   debug_file <- tempfile("jasp_debug_", dirname(tempdir()), ".rds")
    saveRDS(list(
        footnotes = footnotes,
        dataList = dataList
-   ), file.path(tempdir(), "footnote_debug.rds"))
-   message("DEBUG: Saved to ", file.path(tempdir(), "footnote_debug.rds"))
+   ), debug_file)
+   message("DEBUG: Saved to ", debug_file)
 
    for (i in seq_along(footnotes))
        table$addFootnote(footnotes[[i]])
@@ -301,14 +281,14 @@ grep -r "saveRDS.*tempdir" R/
 
 4. **Captured state**:
    ```r
-   devtools::load_all()
-   results <- jaspTools::runAnalysis(..., view = FALSE)
-   # Console: DEBUG: Saved to C:/Users/.../RtmpXXX/footnote_debug.rds
+   reinstallModule()
+   # run step 1 again
+   # Console: DEBUG: Saved to C:/Users/.../Temp/jasp_debug_1a2b3c.rds
    ```
 
 5. **Inspected**:
    ```r
-   debug_data <- readRDS("C:/Users/.../RtmpXXX/footnote_debug.rds")
+   debug_data <- readRDS("C:/Users/.../Temp/jasp_debug_1a2b3c.rds")
    str(debug_data$footnotes)
    # List of 2
    #  $ : chr "Some footnote text..."
@@ -327,8 +307,8 @@ grep -r "saveRDS.*tempdir" R/
 
 8. **Verified**:
    ```r
-   devtools::load_all()
-   results <- jaspTools::runAnalysis(..., view = FALSE)
+   reinstallModule()
+   # run step 1 again
    # → Status: complete ✓
    ```
 
@@ -346,7 +326,7 @@ For errors in specific iterations/groups:
 # Only save when condition is met
 for (i in seq_along(items)) {
     if (i == 47) {  # Error only in iteration 47
-        saveRDS(list(item = items[[i]], i = i), file.path(tempdir(), "debug_iter47.rds"))
+        saveRDS(list(item = items[[i]], i = i), file.path(dirname(tempdir()), "jasp_debug_iter47.rds"))
         message("DEBUG: Saved iteration 47")
     }
     result <- process(items[[i]])
@@ -360,22 +340,13 @@ Narrow down error location by saving at multiple points:
 ```r
 # Checkpoint 1
 saveRDS(list(step = "before_transform", data = data),
-        file.path(tempdir(), "checkpoint1.rds"))
+        file.path(dirname(tempdir()), "jasp_debug_checkpoint1.rds"))
 
 data_transformed <- transform(data)
 
 # Checkpoint 2
 saveRDS(list(step = "after_transform", data_transformed = data_transformed),
-        file.path(tempdir(), "checkpoint2.rds"))
-```
-
-### Save with Timestamp
-
-For multiple runs:
-
-```r
-timestamp <- format(Sys.time(), "%Y%m%d_%H%M%S")
-saveRDS(list(...), file.path(tempdir(), paste0("debug_", timestamp, ".rds")))
+        file.path(dirname(tempdir()), "jasp_debug_checkpoint2.rds"))
 ```
 
 ---
@@ -432,5 +403,5 @@ Before committing code:
 - [ ] All `saveRDS()` calls removed
 - [ ] All debug `message()` calls removed
 - [ ] Verified with: `grep -r "DEBUG: REMOVE" R/`
-- [ ] Verified with: `grep -r "saveRDS.*tempdir" R/`
-- [ ] Hot-reloaded and tested: analysis completes successfully
+- [ ] Captured `jasp_debug_*.rds` files deleted
+- [ ] Reinstalled and tested: analysis completes successfully

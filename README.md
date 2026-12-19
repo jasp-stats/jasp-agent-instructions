@@ -1,85 +1,56 @@
 # JASP Agent Instructions
 
-Common resource for AI workflows across JASP R modules.
+Shared instructions for AI coding assistants (Claude Code, Codex and others that read `AGENTS.md`) working on JASP modules.
 
-## Purpose
+The modules do not contain these files. Git hooks copy them into each checkout of a module, where they are git-ignored.
 
-This repository contains instruction files that guide AI coding assistants (GitHub Copilot, Claude Code, OpenAI Codex CLI) when working with JASP modules. These instructions ensure consistent development practices, coding standards, and best practices across all JASP R packages when using AI coding assistants.
+## Setup
 
-Three platforms are supported, each with its own configuration directory:
+Run once per machine (on Windows in Git Bash), and keep the clone where it is:
 
-| Platform | Main instructions | Rules directory | Config |
-| -------- | ----------------- | --------------- | ------ |
-| **Claude Code** | `.claude/CLAUDE.md` | `.claude/rules/` | `.claude/settings.local.json` |
-| **OpenAI Codex CLI** | `AGENTS.md` | `.codex/rules/` | `.codex/config.toml` |
-| **GitHub Copilot** | `.github/copilot-instructions.md` | `.github/instructions/` | `.vscode/settings.json` |
-
-## Repository Structure
-
-```text
-repo/
-├── AGENTS.md                           # Codex CLI main instructions
-├── MIGRATION.md                        # Cross-platform sync guide
-│
-├── .claude/
-│   ├── CLAUDE.md                       # Claude Code main instructions
-│   ├── r-preamble.R                    # Per-call R bootstrap (all platforms)
-│   ├── session_startup.R               # Shared R bootstrap
-│   ├── settings.local.json             # Claude config incl. Stop hooks (committed)
-│   ├── hooks/
-│   │   ├── block-test-edits.js         # Claude PreToolUse safety hook
-│   │   └── stop-audit.py               # Stop hook: independent turn audit
-│   ├── rules/                          # 12 rule files (canonical source of truth)
-│   │   ├── r-instructions.md
-│   │   ├── qml-instructions.md
-│   │   ├── testing-instructions.md
-│   │   ├── git-workflow.md
-│   │   ├── translation-instructions.md
-│   │   ├── jasp-module-architecture.md
-│   │   ├── jasp-dependency-management.md
-│   │   ├── jasp-state-management.md
-│   │   ├── jasp-tables.md
-│   │   ├── jasp-plots.md
-│   │   ├── jasp-containers-and-errors.md
-│   │   └── jasp-output-structure.md
-│   └── skills/
-│       ├── fix-debug-analysis/
-│       │   └── SKILL.md                # Claude debugging skill
-│       └── advisor/
-│           └── SKILL.md                # Consult a stronger model when stuck
-│
-├── .codex/
-│   ├── config.toml                     # Codex sandbox, approval, reasoning
-│   └── rules/                          # 12 rule files (no frontmatter) + Starlark policy
-│       ├── default.rules               # Execution policy (forbid force-push, etc.)
-│       └── *.md                        # Same rule body as .claude/rules/
-│
-├── .agents/
-│   └── skills/
-│       ├── fix-debug-analysis/
-│       │   └── SKILL.md                # Codex debugging skill (YAML frontmatter)
-│       └── advisor/
-│           └── SKILL.md                # Advisor skill (YAML frontmatter)
-│
-├── .github/
-│   ├── copilot-instructions.md         # GitHub Copilot main instructions
-│   └── instructions/                   # 12 instruction files (applyTo: frontmatter)
-│       └── *.instructions.md           # Same rule body as .claude/rules/
-│
-└── .vscode/
+```bash
+git clone https://github.com/jasp-stats/jasp-agent-instructions
+sh jasp-agent-instructions/install.sh path/to/your/modules
 ```
 
-## Usage
+`install.sh` adds a `post-checkout` and a `post-merge` hook to your git template folder (`init.templateDir`, `~/.git-templates` if unset), which every new clone copies, and to the existing modules in the folders you name. `--no-template` changes only those modules. It never changes hooks of your own and does not work with `core.hooksPath`; it then prints the line to add to your hooks.
 
-To use these instructions in a JASP module, copy **all** of the following into your module root:
+From then on a clone, pull, branch switch or new worktree of a JASP module deploys the files:
 
-- `.claude/` — shared R scripts (`r-preamble.R`, `session_startup.R`), Claude Code rules, hooks and skills. **Always required**, even if you only use Copilot or Codex, because all platforms use these scripts.
-- `.codex/` — OpenAI Codex CLI config and rules
-- `.agents/` — cross-platform skills (e.g., `fix-debug-analysis`)
-- `.github/` — GitHub Copilot instructions
-- `AGENTS.md` — Codex CLI main instructions
+- A file that the module has committed is never touched, so older branches that still contain agent files keep working.
+- A copy that you changed is kept and reported. Make lasting changes in this repository instead.
+- While this clone is on `main`, it updates itself at most once a day, in the background. The next deployment uses the result.
+- A pull that brings nothing new runs no hook. To get the newest files at once, run `git pull` here and then `sh deploy.sh path/to/module`.
 
-The AI assistants will automatically detect and use these instructions when working in your module.
+Where no hooks run, such as containers and cloud agents, run `sh jasp-agent-instructions/deploy.sh path/to/module` after cloning.
+
+**Personal files:** git itself overwrites an ignored file when you switch to an older branch that has committed a file of the same name, for example `.claude/settings.local.json` in jaspBFF. Keep a copy, or use a separate worktree for such branches. The same happens to your own `AGENTS.md` in a module that ignored that file until now (jaspClassicalTests): move it away before you pull the change that adds the module's `AGENTS.md`.
+
+## What is deployed
+
+| File here | Copy in the module | Used by |
+| --------- | ------------------ | ------- |
+| `AGENTS.md` | `.agents/AGENTS.md` | all |
+| `.agents/` | `.agents/` | all |
+| `.agents/rules/`, `.agents/skills/` | also `.claude/rules/`, `.claude/skills/` | Claude Code, which does not look in `.agents/` |
+| `.claude/CLAUDE.md` | same place, one line that imports the module's `AGENTS.md` | Claude Code |
+
+**`AGENTS.md` in the main folder of a module belongs to the module.** It is committed, changes together with the code, and holds only what is true for that module alone. Every tool starts there, and its first paragraph sends them to `.agents/AGENTS.md`. Claude Code follows it as an import, other tools by reading the file. Keep its wording: with a shorter one, Codex often read only parts of the file.
+
+Personal rules, paths, permissions, models and hooks belong in your own files: `~/.claude/CLAUDE.md` and `~/.claude/settings.json` for Claude Code, `~/.codex/AGENTS.md` and `~/.codex/config.toml` for Codex. For one module only, use `CLAUDE.local.md` and `.claude/settings.local.json`; both are git-ignored.
+
+## Adding a module
+
+On a new branch from the module's default branch:
+
+```bash
+sh path/to/jasp-agent-instructions/add-module.sh path/to/module
+```
+
+This needs a checkout without local changes and without an ignored `AGENTS.md` of your own. It makes up to two commits: the first removes the agent files that the module has committed, if any, the second ignores them, excludes them from the R package and adds an `AGENTS.md` for the module's own notes. If the removed files say something that holds only for this module, add it to the new `AGENTS.md`.
+
+- The line `# JASP agent files: ...` in `.gitignore` switches deployment on. `module-files/gitignore` is the only list of these files. It also has the files of other tools (Copilot, Gemini, Cursor, Windsurf), which are not deployed but should not be committed either.
+- An open pull request that changes agent files conflicts with the first commit, or silently adds new ones. Move its changes here, and check the merged branch: `git ls-files -ci --exclude-standard` must not list agent files.
 
 ## Prerequisites
 
@@ -88,7 +59,7 @@ For AI agents to function properly with JASP modules, ensure the following:
 ### System PATH Requirements
 
 - **Rscript**: Must be accessible from PATH; agents call R directly
-- **python**: Required by the Claude Code Stop hooks and the advisor skill
+- **renv**: Must be in your personal R library. Version 1.2.3 does not work: `renv::restore()` stops with "dependency failed"
 - **qml**: Qt's qml tools (specifically `qmllint`) must be on PATH for QML validation and linting
 
 ### R Setup
@@ -96,49 +67,38 @@ For AI agents to function properly with JASP modules, ensure the following:
 Run once per checkout:
 
 ```bash
-Rscript --no-init-file -e 'source(".claude/session_startup.R")'
+Rscript --no-init-file -e 'source(".agents/session_startup.R")'
 ```
 
 This restores dependencies via `renv::restore()`, installs the module and
-jaspTools, and configures `module.dirs`.
+jaspTools in the project library, and fetches the files jaspTools needs.
+jaspBase stays at the version in `renv.lock`.
+
+Set `GITHUB_PAT` first if you set up several modules: without it, GitHub allows
+60 requests per hour, and one setup can use them all.
 
 Thereafter agents call R directly. Every `Rscript` call is a fresh process, so
 each one sources the shared bootstrap:
 
 ```bash
-Rscript --no-init-file -e 'source(".claude/r-preamble.R"); agentTestAll()'
+Rscript --no-init-file -e 'source(".agents/r-preamble.R"); agentTestAll()'
 ```
 
 ## Skills
 
-A shared **fix-debug-analysis** skill is available for debugging JASP analysis functions via code inspection and `saveRDS` state capture. It is deployed in platform-specific formats:
+- **fix-debug-analysis**: debugging analyses through code inspection and `saveRDS` state capture.
+- **test-in-jasp**: running the module in the real JASP Desktop over its RPC interface.
 
-- **Claude Code**: `.claude/skills/fix-debug-analysis.md`
-- **Codex CLI**: `.agents/skills/fix-debug-analysis/SKILL.md` — invoke with `$fix-debug-analysis` or let Codex auto-trigger it
-- **GitHub Copilot**: embedded in `.github/instructions/fix-debug-analysis.instructions.md`
+In Codex, invoke them with `$fix-debug-analysis` and `$test-in-jasp`.
 
-## Safety Features
+## Changing the Instructions
 
-### Claude Code hook
-
-`.claude/hooks/block-test-edits.js` is a `PreToolUse` hook that prevents the agent from directly editing test files under `tests/`. Test snapshots require human review before acceptance.
-
-### Codex CLI execution policy
-
-`.codex/rules/default.rules` is a Starlark policy file that gates shell commands — for example, forbidding `git push --force` and prompting before any `git push`.
-
-## Maintaining Instruction Files
-
-Rule content is kept byte-identical across all three platforms. The canonical source of truth is `.claude/rules/`. See [MIGRATION.md](MIGRATION.md) for the full sync workflow.
-
-Quick sync checklist when updating instructions:
-
-- [ ] Rule body text is identical across `.claude/rules/`, `.codex/rules/`, `.github/instructions/`
-- [ ] Main instruction files reference the correct rule directory for their platform
-- [ ] New rules are linked in all three main instruction files
-- [ ] Skills exist in both `.claude/skills/` and `.agents/skills/`
-- [ ] Execution policy in `.codex/rules/default.rules` reflects any new safety constraints
-- [ ] Claude hooks in `.claude/hooks/` reflect any new safety constraints
+- Only instructions and workflows that everyone should follow belong here. Hooks, permissions, models and paths are personal choices, and text about one module belongs in that module's `AGENTS.md`.
+- Each text exists once. Edit `AGENTS.md` and `.agents/`; the copies in `.claude/` are generated.
+- A rule that concerns only some files starts with a `paths:` list. Link new rules in `AGENTS.md`.
+- `deploy.sh` deploys committed and staged files, so `git add` is enough to try a change in a module.
+- Keep `AGENTS.md` here below 20 KiB, since agents read all of it in every session. Details belong in rules and skills.
+- Run `sh test-deploy.sh` after changing a script.
 
 ## Contributing
 
