@@ -24,17 +24,18 @@ Check the [upstream default branch](../../../.agents/guides/git-workflow.md#befo
 
 ## 2) Which issues belong to it?
 
-Search both trackers, open and closed, with several words: the analysis, the symptom, the error message.
+Start with the analysis and a distinctive symptom or short error fragment. Search open and closed issues in both trackers, including unlabelled reports. For example:
 
 ```bash
 for repo in jasp-issues INTERNAL-jasp; do
-  gh issue list --repo jasp-stats/$repo --state all --label "Module: <module>" --search "<words>" --limit 20
-  gh issue list --repo jasp-stats/$repo --state all --search "<words>" --limit 20   # many have no label
+  gh issue list --repo jasp-stats/$repo --state all --search '"meta-analysis" "moderators" "intercept"' --limit 5 --json number,title
 done
 ```
 
+If no good match appears, remove the narrowest term or try the wording users see. If the first five include several plausible matches, expand the search. Stop once you can distinguish duplicates from related issues.
+
 - Read the candidates with their comments. Sort them into: the same bug, the same cause with another symptom, only related.
-- Solve the first two kinds together. Mention the third kind, and leave it alone.
+- Include duplicates and symptoms resolved by the same fix. Ask before adding work that materially expands the scope. Mention related issues separately.
 - A closed issue with the same symptom may mean that the bug came back. Look at how it was fixed.
 - `INTERNAL-jasp` is private, and not everyone has access. If you have none, say so. Never quote it in public places: commits, pull requests and tests get at most its number.
 
@@ -58,9 +59,9 @@ Reinstall and run the affected tests. Run the full suite before finishing. For u
 
 ## 5) What else does the change affect?
 
-Check each relevant point. Back claims that something is unaffected with a search or test. Keep the evidence for the briefing.
+Check each relevant point. Back claims that something is unaffected with a search or test. Distinguish confirmed results, checks that found no effect, and unverified cases. Report remaining uncertainty.
 
-- **Everyone who uses the code you changed:** for each function that you changed, `grep -rn "<function>" R/`, and the same for the functions that call it, until you reach the analyses. Shared functions are often in the file of one analysis. Run each analysis that you reach once with `agentRunAnalysis()`.
+- **Everyone who uses the code you changed:** for each function that you changed, `grep -rn "<function>" R/`, and the same for the functions that call it, until you reach the analyses. Shared functions are often in the file of one analysis. Group callers that take the same path. Reuse tests that exercise the changed branch. For uncovered paths, run one representative analysis per distinct behaviour with options that actually reach it. Use small data and avoid repeating expensive fits.
 - **The same mistake elsewhere:** the Bayesian or classical twin of the analysis, its other designs, code that was copied.
 - **Other modules:** `gh search code --owner jasp-stats "<module>::"` helps find callers, including uses of `:::`.
 - **Output that uses the same result:** other tables, plots, footnotes and exported columns. If a table changed, does the plot still agree with it?
