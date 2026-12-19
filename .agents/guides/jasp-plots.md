@@ -1,16 +1,4 @@
----
-paths:
-  - "**/R/*.R"
----
-
-# JASP Plot Building Patterns
-
-How to create and configure plots in jaspResults.
-
-For dependency mechanics see [jasp-dependency-management.md](jasp-dependency-management.md).
-For testing plots see [testing-instructions.md](testing-instructions.md) (`expect_equal_plots`).
-
----
+# Plots
 
 ## 1) Simple Plot
 
@@ -20,12 +8,12 @@ For testing plots see [testing-instructions.md](testing-instructions.md) (`expec
   if (!is.null(jaspResults[["myPlot"]]))
     return()
 
-  fit <- .extractFit(jaspResults, options)
-  if (is.null(fit) || jaspBase::isTryError(fit[[1]]))
+  fit <- .extractFit(jaspResults)
+  if (is.null(fit) || jaspBase::isTryError(fit)) # the table of the model shows the error
     return()
 
   myPlot <- createJaspPlot(
-    title  = gettext("My Plot"),
+    title  = gettext("My Plot"),   # a string, never an expression()
     width  = 400,
     height = 320
   )
@@ -107,57 +95,29 @@ In tests, each subplot gets its own SVG snapshot: `"name-subplot-1"`, `"name-sub
 
 ---
 
-## 4) Per-Group Plot Pattern
+## 4) One Plot per Group or Variable
 
-When a single fit produces a single plot, but multiple groups produce a container of plots:
+Put them into a container, which has the dependencies:
 
 ```r
-if (options[["groupingVariable"]] == "") {
-  # Single plot, attach directly
-  plot <- .makePlotFun(fit[[1]], options)
-  plot$title <- gettext("My Plot")
-  plot$dependOn(dependencies)
-  jaspResults[["myPlot"]] <- plot
+container <- createJaspContainer(gettext("My Plot"))
+container$dependOn(.plotDeps)
+jaspResults[["myPlot"]] <- container
 
-} else {
-  # Container with one plot per group
-  container <- createJaspContainer()
-  container$title <- gettext("My Plot")
-  container$dependOn(dependencies)
-  jaspResults[["myPlot"]] <- container
-
-  for (i in seq_along(fit)) {
-    container[[names(fit)[i]]]          <- .makePlotFun(fit[[i]], options)
-    container[[names(fit)[i]]]$title    <- gettextf("Group: %1$s", attr(fit[[i]], "group"))
-    container[[names(fit)[i]]]$position <- i
-  }
+for (i in seq_along(fits)) {
+  group <- names(fits)[i]
+  plot  <- createJaspPlot(title = gettextf("Group: %1$s", group), width = 400, height = 320)
+  plot$position <- i
+  container[[group]] <- plot
+  plot$plotObject <- .makePlot(fits[[i]], options)
 }
 ```
 
----
-
-## 5) Separate-Plots-by-Variable Pattern
-
-When a variable creates multiple faceted plots:
-
-```r
-if (length(options[["separatePlots"]]) > 0) {
-  container <- createJaspContainer()
-  for (i in seq_along(levels)) {
-    tempPlot <- createJaspPlot(title = levels[i], width = w, height = h)
-    tempPlot$position <- i
-    tempPlot$plotObject <- makePlot(data[data$facet == levels[i], ])
-    container[[paste0("plot", i)]] <- tempPlot
-  }
-} else {
-  plot <- createJaspPlot(width = w, height = h)
-  plot$plotObject <- makePlot(data)
-}
-```
+Without groups, attach the single plot directly. If the groups are the variables that the user selected, add only those that are missing, see [one element per variable](jasp-dependencies-and-state.md#one-element-per-variable).
 
 ---
 
-## 6) Plot and Axis Titles
+## 5) Plot and Axis Titles
 
 - Plot titles (`createJaspPlot(title = ...)`) must be character strings. `expression()` and call objects fail JSON serialization (`No method asJSON S3 class: expression`).
 - Axis labels may be a single `expression()`. A call object of length > 1, such as a raw `bquote()` result or a label taken from another package's output (e.g., metafor `profile()` returns `sigma[1]^2 ~ "Value"`), errors during plot conversion (`if (robust_nchar(axisTitleText) > 0)`: "the condition has length > 1"). Convert such labels to plain Unicode text (`"σ₁² Value"`) or a single `expression()`.

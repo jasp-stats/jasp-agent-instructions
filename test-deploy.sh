@@ -14,6 +14,7 @@ git config --global user.email test@example.invalid
 git config --global init.defaultBranch master
 git config --global core.autocrlf false
 cd "$tmp" || exit 1
+exec < /dev/null # install.sh asks questions in a terminal
 
 failed=0
 check() { # check "description" command...
@@ -27,7 +28,7 @@ deploy() { sh source/deploy.sh "$1" 2> message; }
 
 # A source of its own, so that the test can commit to it.
 cp -R "$src" source
-rm -rf source/.git
+rm -rf source/.git source/this-computer.md
 git init -q source
 git -C source symbolic-ref HEAD refs/heads/main
 git -C source add -A
@@ -86,6 +87,13 @@ check "pull leaves status clean"        clean pulled
 check "Claude imports the module notes" test "$(cat pulled/.claude/CLAUDE.md)" = '@../AGENTS.md'
 check "which import the shared text"    grep -qF '@.agents/AGENTS.md' pulled/AGENTS.md
 check "and keep the module's own text"  grep -q '^Text for jaspTest only' pulled/AGENTS.md
+check "guides are not loaded by Claude" sh -c '[ -f pulled/.agents/guides/jasp-tables.md ] && ! grep -rq "# Tables" pulled/.claude'
+check "agents learn that no paths are set" grep -q "paths of R and JASP are not known.*source/this-computer.md" pulled/.agents/AGENTS.md
+echo '- Rscript: `/opt/R/bin/Rscript`' > source/this-computer.md
+deploy pulled
+check "paths of this computer are deployed" test "$(tail -n 1 pulled/.agents/AGENTS.md)" = '- Rscript: `/opt/R/bin/Rscript`'
+check "and not committed with the instructions" clean source
+rm source/this-computer.md
 check "Claude gets the same rules"      diff -r pulled/.agents/rules pulled/.claude/rules
 check "Claude gets the same skills"     diff -r pulled/.agents/skills pulled/.claude/skills
 check "nothing else is for Claude"      test "$(ls -A pulled/.claude | tr '\n' ' ')" = 'CLAUDE.md rules skills '
@@ -127,12 +135,12 @@ check "file from before the first deployment is kept" grep -qx mine first/.agent
 check "and reported by name"            grep -q 'kept locally changed: .agents/rules/r-instructions.md' message
 
 echo edited >> cloned/.agents/rules/r-instructions.md
-(cd source && echo 'New rule.' >> .agents/rules/r-instructions.md && echo 'New table rule.' >> .agents/rules/jasp-tables.md &&
-  git rm -q .agents/rules/jasp-plots.md && git add -A && git commit -qm update)
+(cd source && echo 'New rule.' >> .agents/rules/r-instructions.md && echo 'New form rule.' >> .agents/rules/qml-instructions.md &&
+  git rm -q .agents/rules/jasp-module-architecture.md && git add -A && git commit -qm update)
 deploy cloned
-check "update reaches unchanged files"  grep -q 'New table rule' cloned/.agents/rules/jasp-tables.md
-check "and the copies for Claude"       grep -q 'New table rule' cloned/.claude/rules/jasp-tables.md
-check "file dropped from the source is removed" sh -c '[ ! -e cloned/.agents/rules/jasp-plots.md ] && [ ! -e cloned/.claude/rules/jasp-plots.md ]'
+check "update reaches unchanged files"  grep -q 'New form rule' cloned/.agents/rules/qml-instructions.md
+check "and the copies for Claude"       grep -q 'New form rule' cloned/.claude/rules/qml-instructions.md
+check "file dropped from the source is removed" sh -c '[ ! -e cloned/.agents/rules/jasp-module-architecture.md ] && [ ! -e cloned/.claude/rules/jasp-module-architecture.md ]'
 check "local edit is kept"              grep -qx edited cloned/.agents/rules/r-instructions.md
 check "local edit is reported"          grep -q 'kept locally changed: .agents/rules/r-instructions.md' message
 
@@ -161,12 +169,12 @@ check "missing shared AGENTS.md is reported" grep -q 'nothing changed' message
 check "and changes nothing"             test "$(content)" = "$before"
 git -C source add AGENTS.md
 
-echo 'Second table rule.' >> source/.agents/rules/jasp-tables.md
+echo 'Second form rule.' >> source/.agents/rules/qml-instructions.md
 git -C source add -A
-deploy_broken .agents/rules/jasp-tables.md
-check "file that cannot be written is reported" grep -q 'could not change: .agents/rules/jasp-tables.md' message
+deploy_broken .agents/rules/qml-instructions.md
+check "file that cannot be written is reported" grep -q 'could not change: .agents/rules/qml-instructions.md' message
 deploy cloned
-check "and updated the next time"       grep -q 'Second table rule' cloned/.agents/rules/jasp-tables.md
+check "and updated the next time"       grep -q 'Second form rule' cloned/.agents/rules/qml-instructions.md
 
 rm cloned/.agents/AGENTS.md
 mkdir cloned/.agents/AGENTS.md
@@ -183,7 +191,7 @@ ln -s "$tmp/elsewhere" cloned/.claude 2>/dev/null
 [ -L cloned/.claude ] || { rm -rf cloned/.claude; cmd //c "mklink /J cloned\\.claude elsewhere" >/dev/null; } # Windows
 check "linked folder is there"          test -L cloned/.claude
 linked=$(find elsewhere -type f -exec cat {} + | git hash-object --stdin)
-echo 'Third table rule.' >> source/.agents/rules/jasp-tables.md
+echo 'Third form rule.' >> source/.agents/rules/qml-instructions.md
 git -C source add -A
 deploy cloned
 mv cloned/.gitignore ignores
@@ -203,7 +211,7 @@ git clone -q upstream partial 2>/dev/null
 (cd partial && git add -f .claude/rules/r-instructions.md && git commit -qm tracked && sed '/^\/.agents/d' .gitignore > x && mv x .gitignore)
 deploy partial
 check "committed agent file is reported" grep -q 'has committed them: .claude/rules/r-instructions.md' message
-check "file that is not ignored is reported" grep -q 'does not ignore them: .agents/r-preamble.R' message
+check "file that is not ignored is reported" grep -q 'does not ignore them: .*\.agents/r-preamble.R' message
 check "and not deployed"                absent partial/.agents/rules
 (cd partial && git checkout -q .gitignore && git rm -q inst/Description.qml)
 deploy partial
@@ -273,6 +281,16 @@ sh "O'Brien source/install.sh" >/dev/null
 git clone -q upstream quoted 2>/dev/null
 check "source path may contain quotes and spaces" deployed quoted
 sh source/install.sh >/dev/null
+
+touch "JASP app"
+sed 's/\[ -t 0 \]/true/' source/install.sh > source/ask.sh
+printf 'nowhere\n%s\n"JASP app"\n\n' "$(command -v sh)" | JASP_RSCRIPT= JASP_DESKTOP_EXE= sh source/ask.sh --no-template > /dev/null 2> message
+check "install asks again for a missing program" grep -q 'There is no file nowhere' message
+check "and writes the answers"          sh -c 'grep -q "^- Rscript: .*/sh" source/this-computer.md && grep -qxF -- "- JASP: \`JASP app\`" source/this-computer.md'
+check "skipped questions are left out"  test "$(wc -l < source/this-computer.md)" -eq 2
+sh source/ask.sh --no-template > /dev/null 2> message
+check "install asks only once"          test ! -s message
+rm source/ask.sh
 
 mv source moved
 git -C cloned checkout -q -b third 2> message

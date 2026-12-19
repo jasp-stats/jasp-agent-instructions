@@ -3,60 +3,31 @@ paths:
   - "**/inst/qml/*.qml"
 ---
 
-# JASP QML Instructions
+# QML Forms
 
-Reference: the [QML guide](https://github.com/jasp-stats/jasp-desktop/blob/development/Docs/development/jasp-qml-guide.md) lists every control with its properties. Look there before you build something of your own.
+Read [module architecture](jasp-module-architecture.md) first: how the names of controls become options in R. The [QML guide](https://github.com/jasp-stats/jasp-desktop/blob/development/Docs/development/jasp-qml-guide.md) lists every control with its properties. Look there before you build something of your own.
 
-## 0) QML Syntax Validation
+**Check the syntax after every edit** with `qmllint inst/qml/<file>.qml`. Warnings about imports and unknown types such as `JASP.Controls` are normal. An `Error: ... [syntax]` is not.
 
-**ALWAYS validate QML files after editing** using `qmllint` to catch syntax errors:
+## 1) Basics
 
-```powershell
-qmllint inst\qml\path\to\file.qml
-```
-
-- **Ignore import warnings**: Warnings about missing `JASP.Controls` and `JASP` modules are expected (qmllint lacks JASP's custom modules)
-- **Focus on syntax errors**: Look for missing braces `{}`, brackets `[]`, parentheses `()`, semicolons, or malformed property assignments
-- **Exit code matters**: Non-zero exit with syntax errors blocks parsing; zero exit means parseable (even with import warnings)
-- **Run before committing**: Catch structural issues (extra/missing braces) that break QML parsing
-
-Example of ignorable warnings:
-```
-Warning: Failed to import JASP.Controls  [import]
-Warning: IntegerField was not found  [import]
-```
-
-Example of critical errors:
-```
-Error: Expected token `}'  [syntax]
-```
-
-## 1) Core Basics
-
-- **Imports:**
+- **Imports** have no version numbers. Add others, such as `QtQuick.Layouts`, only if you use them.
   ```qml
   import QtQuick
   import JASP
   import JASP.Controls
   ```
-  without version numbers. Add others, such as `QtQuick.Layouts`, only if you use them.
-
-- **Form as root:** Every analysis UI is a `Form { ... }` containing controls, usually a `VariablesForm` block and option controls.
-- **Binding & IDs:** Prefer *property bindings* (reactive JS expressions) over imperative changes; reference other items via `id:` and bind (`enabled: show.checked || useAlt.checked`).
-- **Stable storage names:** The `name:` of a control maps to stored options in JASP files; **avoid renaming**. If you must rename a released option, handle migrations in `Upgrades.qml` (see [jasp-module-architecture.md](jasp-module-architecture.md)); for unreleased analyses, keep only the current name.
-- **Exact backend API:** Every `name:` is the exact R option key. When renaming an option, update all R `options[["..."]]` reads and `$dependOn()` vectors to the current name; do not rely on R aliases or normalization for unreleased analyses.
-- **QML/R option contract:** Every option read by R must be defined in the main QML or an imported component loaded by the GUI. Do not inline reusable components solely because `analysisOptions()` cannot discover them; use source-aware audits/explicit test options and fix real name mismatches.
-- **GUI matches computation:** Never let R silently override a visible GUI choice. If a setting is invalid in some configuration (e.g., z-tests once a cluster variable is assigned), constrain the GUI so the shown value is the one used (drop or switch the choice), and add a conditional `Upgrades.qml` change for saved files.
-- **Hidden or disabled controls keep their values:** A control that is hidden or disabled still passes its last value to R. R must skip such options quietly in configurations where the control is not available (see the R instructions).
-- **Translation & docs:**
-  - Wrap **all user-visible strings** in `qsTr("Text")`.
-  - Populate `info:` with a short, user-facing description (also wrapped in `qsTr`). It becomes the tooltip, the help of the analysis, and the documentation of its R wrapper.
-  - Write non-Latin characters as `\uXXXX`, not as HTML entities.
-- **Variables workflow:** Place variable pickers inside a `VariablesForm`; connect lists with `source:` (can read all data columns, other lists, levels, or R sources).
+- **The root is a `Form`**, usually with a `VariablesForm` first and the options below it.
+- **Bind properties** instead of changing them from code, and refer to other controls by `id`: `enabled: show.checked || useAlt.checked`.
+- **Names are stored in `.jasp` files.** Do not rename a released option. If you must, add an upgrade.
+- **What the form shows is what R computes.** If a setting does not apply in some configuration (e.g., z-tests with a cluster variable), restrict the form, so that the choice cannot be made, and upgrade saved files that have it.
+- **Text:** every string that users see is in `qsTr("...")`. Non-Latin characters are written as `\uXXXX`, not as HTML entities.
+- **`info:`** describes every control in a sentence or two. It becomes the tooltip, the help of the analysis and the documentation of its R wrapper.
+- **Reused parts** belong in a component in a file of their own. Do not copy them into each form because `analysisOptions()` does not find them there.
 
 ## 2) Input Validation
 
-Prefer **declarative validation** via built-in field properties:
+Use the properties of the fields:
 
 - **Numeric fields** (`DoubleField`, `IntegerField`): set `min`, `max`, and `inclusive` (`JASP.MinMax` by default, `JASP.MinOnly`, `JASP.MaxOnly`, `JASP.None`), `decimals` (for doubles), and allow negatives only when needed. Use `fieldWidth` for compact UI.
 - **Percent & CI** (`PercentField`, `CIField`): the user sees and you set percentages (`defaultValue: 95`), R gets a proportion (`0.95`).
@@ -110,12 +81,10 @@ Use these instead of your own version, so that all modules look and behave alike
   - `data` and `formula` are reserved.
 - **Consistency:** Prefer the provided JASP controls over ad-hoc QML; nest subordinate options inside the control that enables them (e.g., a `CheckBox` containing its dependent fields).
 - **Two-column rhythm:** Let the grid flow naturally; use `rowSpan/columnSpan` to avoid awkward gaps; avoid long single-column scrollers.
-- **Variables first:** Place `VariablesForm` at the top; align list widths; restrict types with `allowedColumns`.
 - **Defaults & placeholders:** Prefer meaningful `defaultValue`; use `placeholderText` only when input is optional. Don't set both.
 - **Dropdowns:** Use `{label, value}` pairs when R-side value differs; add an explicit empty choice with `addEmptyValue` if "no selection" is valid. Preserve dynamic `DropDown.values` when they express the intended GUI; use `enabledOptions` only for intended disabled choices, not to expose tooling defaults.
 - **Changing dropdown values:** When another control changes a DropDown's `values`, JASP keeps the current value if it is still listed, otherwise selects `startValue` if listed, otherwise the first entry. Whether undoing that change (e.g., unticking the checkbox) should restore the earlier choice depends on the analysis; ask the maintainer. If a reset is wanted, set `currentValue` in the toggle's `onClicked`, which fires only on user clicks, not when a saved file loads.
 - **Advanced options:** Tuck rare/expert settings into a `Section` titled "Advanced Options".
-- **Docs:** Fill `info:` succinctly for every major control.
 - **Layout:** Indent with tabs (width 4). Put each brace and each property on its own line, and align the values. Rows of similar short controls may stay on one line each, with aligned properties. See the [style example](https://github.com/jasp-stats/jasp-desktop/blob/development/Docs/development/jasp-qml-style-example.qml).
 
 ## 5) Quick Patterns
@@ -185,9 +154,3 @@ VariablesForm
 	}
 }
 ```
-
-## 6) When in doubt
-
-- Prefer built-in JASP controls.
-- Keep `name:` stable; translate strings; validate inputs.
-- Put rare/expert options in a `Section` and document via `info:`.

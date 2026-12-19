@@ -9,10 +9,24 @@ description: >
 
 # Test in JASP
 
-JASP Desktop can be controlled over JSON-RPC 2.0: load data, create an
-analysis, set its options, read its results. Use jaspTools for ordinary
-development and for tests. Use JASP when the answer depends on the real
-application.
+JASP 0.98 and later can be controlled over JSON-RPC 2.0, directly or with its
+MCP server: load data, create an analysis, set its options, read its results.
+Use jaspTools for ordinary development and for tests. Use JASP when the answer
+depends on the real application.
+
+Look under *This Computer* at the end of `.agents/AGENTS.md` for the JASP to use:
+
+| JASP | What you can do with it |
+|------|-------------------------|
+| Development build | Everything below by yourself, in an instance of your own |
+| Release | The same, but a person has to load your version of the module |
+
+If no development build is there and you need one, ask the user. They can
+download the newest [nightly](https://static.jasp-stats.org/Nightlies/), or have
+you build JASP from source, which takes many gigabytes and up to hours the first
+time. Build only when they ask for it, and follow `jasp-build-guide-*.md` for their
+system in the [development docs](https://github.com/jasp-stats/jasp-desktop/tree/development/Docs/development).
+Then offer to add its path to the file named under *This Computer*.
 
 ## 1) Whose JASP is it?
 
