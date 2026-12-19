@@ -1,6 +1,6 @@
 # JASP Agent Instructions
 
-Shared instructions for AI coding assistants (Claude Code, OpenAI Codex CLI) working on JASP modules.
+Shared instructions for AI coding assistants (Claude Code, Codex and others that read `AGENTS.md`) working on JASP modules.
 
 The modules do not contain these files. Git hooks copy them into each checkout of a module, where they are git-ignored.
 
@@ -30,12 +30,12 @@ Where no hooks run, such as containers and cloud agents, run `sh jasp-agent-inst
 
 | File here | Copy in the module | Used by |
 | --------- | ------------------ | ------- |
-| `AGENTS.md` | `.claude/CLAUDE.md`, which also imports the module's own `AGENTS.md` | Claude Code |
-| `AGENTS.md` | `AGENTS.override.md`, followed by a copy of the module's own `AGENTS.md` | Codex, which reads it instead of `AGENTS.md` |
-| `.claude/rules/`, `.claude/*.R` | same place | all |
-| `.claude/skills/` | `.claude/skills/` and `.agents/skills/` | Claude Code and Codex |
+| `AGENTS.md` | `.agents/AGENTS.md` | all |
+| `.agents/` | `.agents/` | all |
+| `.agents/rules/`, `.agents/skills/` | also `.claude/rules/`, `.claude/skills/` | Claude Code, which does not look in `.agents/` |
+| `.claude/CLAUDE.md` | same place, one line that imports the module's `AGENTS.md` | Claude Code |
 
-**`AGENTS.md` in the module belongs to the module.** It is committed, changes together with the code, and holds only what is true for that module alone. Codex and other tools that know `AGENTS.md` read it also without this setup, Claude Code only with it. After changing it, Codex sees the new text once `deploy.sh` has run again.
+**`AGENTS.md` in the main folder of a module belongs to the module.** It is committed, changes together with the code, and holds only what is true for that module alone. Every tool starts there, and its first paragraph sends them to `.agents/AGENTS.md`. Claude Code follows it as an import, other tools by reading the file. Keep its wording: with a shorter one, Codex often read only parts of the file.
 
 Personal rules, paths, permissions, models and hooks belong in your own files: `~/.claude/CLAUDE.md` and `~/.claude/settings.json` for Claude Code, `~/.codex/AGENTS.md` and `~/.codex/config.toml` for Codex. For one module only, use `CLAUDE.local.md` and `.claude/settings.local.json`; both are git-ignored.
 
@@ -67,7 +67,7 @@ For AI agents to function properly with JASP modules, ensure the following:
 Run once per checkout:
 
 ```bash
-Rscript --no-init-file -e 'source(".claude/session_startup.R")'
+Rscript --no-init-file -e 'source(".agents/session_startup.R")'
 ```
 
 This restores dependencies via `renv::restore()`, installs the module and
@@ -81,7 +81,7 @@ Thereafter agents call R directly. Every `Rscript` call is a fresh process, so
 each one sources the shared bootstrap:
 
 ```bash
-Rscript --no-init-file -e 'source(".claude/r-preamble.R"); agentTestAll()'
+Rscript --no-init-file -e 'source(".agents/r-preamble.R"); agentTestAll()'
 ```
 
 ## Skills
@@ -94,10 +94,10 @@ In Codex, invoke them with `$fix-debug-analysis` and `$test-in-jasp`.
 ## Changing the Instructions
 
 - Only instructions and workflows that everyone should follow belong here. Hooks, permissions, models and paths are personal choices, and text about one module belongs in that module's `AGENTS.md`.
-- Each text exists once. Edit `AGENTS.md`, `.claude/rules/` or `.claude/skills/`; the other copies are generated.
+- Each text exists once. Edit `AGENTS.md` and `.agents/`; the copies in `.claude/` are generated.
 - A rule that concerns only some files starts with a `paths:` list. Link new rules in `AGENTS.md`.
 - `deploy.sh` deploys committed and staged files, so `git add` is enough to try a change in a module.
-- Codex reads at most 32 KiB of `AGENTS.override.md`. Keep `AGENTS.md` here below 20 KiB and put details in rules and skills.
+- Keep `AGENTS.md` here below 20 KiB, since agents read all of it in every session. Details belong in rules and skills.
 - Run `sh test-deploy.sh` after changing a script.
 
 ## Contributing

@@ -52,7 +52,7 @@ git checkout -b feature/descriptive-name
 ### 1. Before committing:
 ```bash
 # Run full test suite
-Rscript --no-init-file -e 'source(".claude/r-preamble.R"); agentTestAll()'
+Rscript --no-init-file -e 'source(".agents/r-preamble.R"); agentTestAll()'
 
 # Check git status
 git status

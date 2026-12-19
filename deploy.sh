@@ -34,31 +34,22 @@ src=$(cd "$src" && git rev-parse --show-toplevel) || exit 0 # D:/... on Windows
 
 # Write the files this module should have into $stage.
 build_stage() {
-  (cd "$src" && git ls-files AGENTS.md .claude) > "$state/sources" || return 1
+  (cd "$src" && git ls-files AGENTS.md .agents .claude) > "$state/sources" || return 1
   (cd "$src" && git checkout-index --prefix="$stage/" --stdin) < "$state/sources" || return 1
-  [ -s "$stage/AGENTS.md" ] || return 1
+  [ -s "$stage/AGENTS.md" ] && mv "$stage/AGENTS.md" "$stage/.agents/AGENTS.md" || return 1
 
-  cat >> "$stage/AGENTS.md" <<END || return 1
+  cat >> "$stage/.agents/AGENTS.md" <<END || return 1
 
 ## Agent Files
 
-These shared instructions, \`.claude/\`, \`.agents/\` and \`AGENTS.override.md\` are git-ignored copies. Never edit or commit them here. Change the source in \`$src\` (jasp-stats/jasp-agent-instructions).
+\`.agents/\`, with these shared instructions, and \`.claude/\` are git-ignored copies. Never edit or commit them here. Change the source in \`$src\` (jasp-stats/jasp-agent-instructions).
 
-\`AGENTS.md\` belongs to this module and is committed. It is only for what holds for this module alone. When you learn such a thing and it will matter again, add it there, together with the change it belongs to. No general rules, no personal paths.
+\`AGENTS.md\` in the main folder belongs to this module and is committed. It is only for what holds for this module alone. When you learn such a thing and it will matter again, add it there, together with the change it belongs to. No general rules, no personal paths.
 END
 
-  # Claude Code reads .claude/CLAUDE.md, which imports the module's AGENTS.md.
-  # Codex has no imports and reads AGENTS.override.md instead of AGENTS.md.
-  { cat "$stage/AGENTS.md"; echo; echo '@../AGENTS.md'; } > "$stage/.claude/CLAUDE.md" || return 1
-  mv "$stage/AGENTS.md" "$stage/AGENTS.override.md" || return 1
-  if [ -f AGENTS.md ]; then
-    {
-      printf '\nThe rest is a copy of `AGENTS.md`. After changing that file, update the copy: `sh "%s/deploy.sh"`\n\n' "$src"
-      tr -d '\r' < AGENTS.md
-    } >> "$stage/AGENTS.override.md" || return 1
-  fi
-
-  mkdir "$stage/.agents" && cp -R "$stage/.claude/skills" "$stage/.agents/skills" # Codex
+  # Claude Code finds rules and skills only in .claude/. Its CLAUDE.md there
+  # imports the module's AGENTS.md, which imports .agents/AGENTS.md.
+  cp -R "$stage/.agents/rules" "$stage/.agents/skills" "$stage/.claude/"
 }
 
 # "<hash> <path>" for the paths listed in file $2, relative to folder $1.
@@ -162,6 +153,8 @@ if [ -f "$state/manifest.new" ]; then mv "$state/manifest.new" "$manifest"; else
 [ -z "$kept" ] || say "kept locally changed:$kept. Move the changes to $src, then delete the copies."
 [ -z "$tracked" ] || say "not deployed, because $module has committed them:$tracked"
 if [ -n "$enabled" ]; then
+  grep -qF '@.agents/AGENTS.md' AGENTS.md 2>/dev/null ||
+    say "agents will not find the shared instructions, because AGENTS.md of $module does not name @.agents/AGENTS.md"
   [ $(wc -l < "$state/wanted") -eq $(wc -l < "$state/staged") ] ||
     say "not deployed, because $module does not ignore them: $(sort "$state/staged" "$state/wanted" | uniq -u | tr '\n' ' '). Update the block in its .gitignore."
   update_source

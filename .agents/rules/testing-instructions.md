@@ -14,7 +14,7 @@ This module uses the `jaspTools` testing framework. Tests are **critical** and m
 Run via Rscript. Every call is a fresh process, so source the preamble first:
 
 ```bash
-Rscript --no-init-file -e 'source(".claude/r-preamble.R"); agentTestAll()'
+Rscript --no-init-file -e 'source(".agents/r-preamble.R"); agentTestAll()'
 ```
 
 In the JASP container, set up jaspTools once from the jasp-desktop that is there, then use the command above:

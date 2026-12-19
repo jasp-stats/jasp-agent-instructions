@@ -2,9 +2,9 @@
 # Installs the module and jaspTools into the project library.
 #
 # Run once per checkout, in an interactive R session or directly:
-#   Rscript --no-init-file -e 'source(".claude/session_startup.R")'
+#   Rscript --no-init-file -e 'source(".agents/session_startup.R")'
 #
-# Afterwards agents call R directly, sourcing .claude/r-preamble.R for the
+# Afterwards agents call R directly, sourcing .agents/r-preamble.R for the
 # per-call bootstrap.
 
 # Fix locale issue with renv.lock files created on non-English systems

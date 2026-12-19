@@ -8,22 +8,22 @@ In all interactions and commit messages, be extremely concise and sacrifice gram
 
 ## Detailed Instructions
 
-For comprehensive guidance on specific topics, read the corresponding rule file **before working on matching file types**:
+For comprehensive guidance on specific topics, read the corresponding rule file **before working on matching file types** (Claude Code loads the same rules from `.claude/rules/` by itself when it opens such a file):
 
-- **[Module Architecture](.claude/rules/jasp-module-architecture.md)** - **Start here.** QML-Desktop-R reactive loop, jaspResults persistence, options mapping, data flow. Read when working on `R/*.R`, `inst/qml/*.qml`, or `tests/testthat/*.R`.
-- **[Dependency Management](.claude/rules/jasp-dependency-management.md)** - $dependOn mechanics, inheritance, vectors, per-value deps, sentinel pattern. Read when working on `R/*.R`.
-- **[State Management](.claude/rules/jasp-state-management.md)** - createJaspState caching, model fit patterns, metadata state, dynamic containers. Read when working on `R/*.R`.
-- **[R Backend Development](.claude/rules/r-instructions.md)** - R function structure, validation, style conventions. Read when working on `R/*.R`.
-- **[Tables](.claude/rules/jasp-tables.md)** - Table lifecycle, columns, rows, footnotes, error display. Read when working on `R/*.R`.
-- **[Plots](.claude/rules/jasp-plots.md)** - Plot lifecycle, composite plots, subgroup/facet patterns. Read when working on `R/*.R`.
-- **[Containers & Errors](.claude/rules/jasp-containers-and-errors.md)** - Container patterns, HTML output, error handling. Read when working on `R/*.R`.
-- **[QML Interface Development](.claude/rules/qml-instructions.md)** - QML controls, validation, bindings, and UI patterns. Read when working on `inst/qml/*.qml`.
-- **[Testing & Test Writing](.claude/rules/testing-instructions.md)** - Test framework, snapshots, and test workflow. Read when working on `tests/testthat/*.R`.
-- **[Translation (i18n)](.claude/rules/translation-instructions.md)** - gettext/gettextf/qsTr usage, formatting, plurals. Read when working on `R/*.R`, `inst/qml/*.qml`, or `po/`.
-- **[Output Structure](.claude/rules/jasp-output-structure.md)** - Reading/testing serialized output (containers, tables, plots, state). Read when working on `tests/testthat/*.R` or `R/*.R`.
-- **[Git Workflow](.claude/rules/git-workflow.md)** - Commit conventions, branch strategy, PR guidelines. Read before any git operations.
-- **[Testing in JASP](.claude/skills/test-in-jasp/SKILL.md)** - Running the module in the real JASP Desktop over its RPC interface. Read when jaspTools cannot answer the question: QML form behaviour, column types, what JASP passes to R, a bug a user reports.
-- **[Math & Literature Tools](.claude/rules/math-and-literature-tools.md)** - StatsVault literature search, Wolfram/Mathematica, Python symbolic and arbitrary-precision numerics. Machine-level: verify before relying.
+- **[Module Architecture](.agents/rules/jasp-module-architecture.md)** - **Start here.** QML-Desktop-R reactive loop, jaspResults persistence, options mapping, data flow. Read when working on `R/*.R`, `inst/qml/*.qml`, or `tests/testthat/*.R`.
+- **[Dependency Management](.agents/rules/jasp-dependency-management.md)** - $dependOn mechanics, inheritance, vectors, per-value deps, sentinel pattern. Read when working on `R/*.R`.
+- **[State Management](.agents/rules/jasp-state-management.md)** - createJaspState caching, model fit patterns, metadata state, dynamic containers. Read when working on `R/*.R`.
+- **[R Backend Development](.agents/rules/r-instructions.md)** - R function structure, validation, style conventions. Read when working on `R/*.R`.
+- **[Tables](.agents/rules/jasp-tables.md)** - Table lifecycle, columns, rows, footnotes, error display. Read when working on `R/*.R`.
+- **[Plots](.agents/rules/jasp-plots.md)** - Plot lifecycle, composite plots, subgroup/facet patterns. Read when working on `R/*.R`.
+- **[Containers & Errors](.agents/rules/jasp-containers-and-errors.md)** - Container patterns, HTML output, error handling. Read when working on `R/*.R`.
+- **[QML Interface Development](.agents/rules/qml-instructions.md)** - QML controls, validation, bindings, and UI patterns. Read when working on `inst/qml/*.qml`.
+- **[Testing & Test Writing](.agents/rules/testing-instructions.md)** - Test framework, snapshots, and test workflow. Read when working on `tests/testthat/*.R`.
+- **[Translation (i18n)](.agents/rules/translation-instructions.md)** - gettext/gettextf/qsTr usage, formatting, plurals. Read when working on `R/*.R`, `inst/qml/*.qml`, or `po/`.
+- **[Output Structure](.agents/rules/jasp-output-structure.md)** - Reading/testing serialized output (containers, tables, plots, state). Read when working on `tests/testthat/*.R` or `R/*.R`.
+- **[Git Workflow](.agents/rules/git-workflow.md)** - Commit conventions, branch strategy, PR guidelines. Read before any git operations.
+- **[Testing in JASP](.agents/skills/test-in-jasp/SKILL.md)** - Running the module in the real JASP Desktop over its RPC interface. Read when jaspTools cannot answer the question: QML form behaviour, column types, what JASP passes to R, a bug a user reports.
+- **[Math & Literature Tools](.agents/rules/math-and-literature-tools.md)** - StatsVault literature search, Wolfram/Mathematica, Python symbolic and arbitrary-precision numerics. Machine-level: verify before relying.
 
 ## Running R
 
@@ -31,14 +31,14 @@ Agents call R directly. Every `Rscript` call is a fresh process, so source
 the preamble first:
 
 ```bash
-Rscript --no-init-file -e 'source(".claude/r-preamble.R"); agentTestAll()'
+Rscript --no-init-file -e 'source(".agents/r-preamble.R"); agentTestAll()'
 ```
 
-`.claude/r-preamble.R` loads the project library (`renv::load()`) and configures
+`.agents/r-preamble.R` loads the project library (`renv::load()`) and configures
 jaspTools. Run the one-time setup first, once per checkout:
 
 ```bash
-Rscript --no-init-file -e 'source(".claude/session_startup.R")'
+Rscript --no-init-file -e 'source(".agents/session_startup.R")'
 ```
 
 Nothing persists between calls, so make each invocation self-contained. For
@@ -50,7 +50,7 @@ instead of fighting shell quoting. Tests take minutes -- never cancel them.
 ### Session Setup (once per checkout)
 
 ```bash
-Rscript --no-init-file -e 'source(".claude/session_startup.R")'
+Rscript --no-init-file -e 'source(".agents/session_startup.R")'
 ```
 
 Restores renv, installs the module and jaspTools, sets `module.dirs`.
@@ -60,7 +60,7 @@ Restores renv, installs the module and jaspTools, sets `module.dirs`.
 Reinstall the module, then run the analysis or test:
 
 ```bash
-Rscript --no-init-file -e 'source(".claude/r-preamble.R"); reinstallModule(); agentTestAnalysis("AnalysisName")'
+Rscript --no-init-file -e 'source(".agents/r-preamble.R"); reinstallModule(); agentTestAnalysis("AnalysisName")'
 ```
 
 `reinstallModule()` comes from the preamble and installs into the project library. Do not use `devtools::load_all()`: with jaspBase 0.20.6 or later, every analysis then fails with "Cannot create QML Form".
@@ -109,9 +109,9 @@ testAnalysis("AnalysisName")
 - Analysis names are the `func` values in `inst/Description.qml`, without `Internal`
 - Some tests skip on certain platforms (e.g., Windows) -- expected
 - Some stderr noise (ggplot messages, tryCatch errors) may leak through -- expected and minor
-- **Long runs:** `agentTestAll()` takes 180-300+ seconds. Never cancel it; see [testing-instructions.md](.claude/rules/testing-instructions.md)
+- **Long runs:** `agentTestAll()` takes 180-300+ seconds. Never cancel it; see [testing-instructions.md](.agents/rules/testing-instructions.md)
 
-**See [testing-instructions.md](.claude/rules/testing-instructions.md) for detailed test writing guidelines, snapshots, and workflows.**
+**See [testing-instructions.md](.agents/rules/testing-instructions.md) for detailed test writing guidelines, snapshots, and workflows.**
 
 ### Running a Specific Analysis
 
@@ -144,7 +144,7 @@ results    <- jaspTools::runAnalysis(attr(options, "analysisName"), dataset, opt
 
 Unlike `runAnalysisFromJaspFile()`, this does not apply `inst/Upgrades.qml`. With a file from an older module version, renamed options are then ignored with only a warning, and output can be missing although the status is `complete`. Rename those options by hand first.
 
-Both ways load only the first dataset of the file. An analysis that uses another one needs [JASP itself](.claude/skills/test-in-jasp/SKILL.md).
+Both ways load only the first dataset of the file. An analysis that uses another one needs [JASP itself](.agents/skills/test-in-jasp/SKILL.md).
 
 **NEVER instantiate jaspResults C++ objects directly** (e.g., `jaspResultsClass$new()`, `create_cpp_jaspResults()`, `jaspBase:::initJaspResults()`). These require JASP Desktop C++ initialization unavailable in headless R sessions. They crash with `Rcpp::not_initialized` or `Expecting an external pointer`. Always use `jaspTools::runAnalysis()` or `agentTestAll()` which handle initialization internally.
 
@@ -180,9 +180,10 @@ After `runAnalysis()`, check:
 ├── tests/testthat/              # Unit tests using jaspTools
 │   └── jaspfiles/               # .jasp files for tests: verified/, other/
 ├── AGENTS.md                    # Notes on this module alone
-├── .claude/
+├── .agents/
+│   ├── AGENTS.md                # These instructions
 │   ├── rules/                   # Rule files (referenced above)
-│   ├── skills/                  # Debugging, testing in JASP (Codex: .agents/skills/)
+│   ├── skills/                  # Debugging, testing in JASP
 │   ├── r-preamble.R             # Per-call R bootstrap
 │   └── session_startup.R        # One-time R setup
 ├── .github/workflows/           # CI/CD automation
@@ -222,7 +223,7 @@ After `runAnalysis()`, check:
 - Use existing QML files as examples for structure and style
 - Add default values to unit tests when adding new QML options
 
-**See [qml-instructions.md](.claude/rules/qml-instructions.md) for comprehensive QML controls reference, validation patterns, and UI conventions.**
+**See [qml-instructions.md](.agents/rules/qml-instructions.md) for comprehensive QML controls reference, validation patterns, and UI conventions.**
 
 ### R Backend Rules
 - R functions in `R/` directory are the analyses listed in `inst/Description.qml`
@@ -233,7 +234,7 @@ After `runAnalysis()`, check:
 - For checkbox options, use `if (options[["flag"]])`, not `isTRUE(options[["flag"]])`; `isTRUE()` masks missing options.
 - Follow CRAN guidelines for code structure and documentation
 
-**See [r-instructions.md](.claude/rules/r-instructions.md) for complete R function structure, jaspResults API, output components (tables/plots/containers/state), and coding conventions.**
+**See [r-instructions.md](.agents/rules/r-instructions.md) for complete R function structure, jaspResults API, output components (tables/plots/containers/state), and coding conventions.**
 
 ### Input Validation and Error Handling
 - **TARGETED VALIDATION ONLY**: Since `options` are validated in the GUI, R functions should NOT check user input validity except for specific cases
@@ -254,7 +255,7 @@ After `runAnalysis()`, check:
 - Use UTF-8 encoding for non-ASCII characters: `\u03B2` for beta
 - Double `%` characters in format strings: `gettextf("%s%% CI for Mean")`
 
-**See [translation-instructions.md](.claude/rules/translation-instructions.md) for comprehensive i18n guidelines including QML qsTr(), R gettext/gettextf/ngettext, formatting rules, and Weblate workflow.**
+**See [translation-instructions.md](.agents/rules/translation-instructions.md) for comprehensive i18n guidelines including QML qsTr(), R gettext/gettextf/ngettext, formatting rules, and Weblate workflow.**
 
 ## CI/CD Pipeline
 - GitHub Actions in `.github/workflows/unittests.yml` runs on every push
@@ -265,7 +266,7 @@ After `runAnalysis()`, check:
 
 - **ALWAYS work on feature branches** -- never commit directly to `master`
 - **NEVER push/create PRs/merge without explicit human approval**
-- Before every commit, go through the Pre-Commit Requirements in [git-workflow.md](.claude/rules/git-workflow.md)
+- Before every commit, go through the Pre-Commit Requirements in [git-workflow.md](.agents/rules/git-workflow.md)
 - Commit locally freely, but wait for approval before pushing to remote
 
 ## Common Tasks

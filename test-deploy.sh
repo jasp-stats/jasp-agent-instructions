@@ -20,7 +20,7 @@ check() { # check "description" command...
   what=$1; shift
   if "$@" >/dev/null 2>&1; then echo "ok    $what"; else echo "FAIL  $what"; failed=1; fi
 }
-deployed() { grep -q '^## Agent Files' "$1/AGENTS.override.md" && grep -q '^## Agent Files' "$1/.claude/CLAUDE.md" && [ -f "$1/.claude/rules/r-instructions.md" ]; }
+deployed() { grep -q '^## Agent Files' "$1/.agents/AGENTS.md" && [ -f "$1/.agents/rules/r-instructions.md" ] && [ -f "$1/.claude/CLAUDE.md" ]; }
 clean() { [ -z "$(git -C "$1" status --porcelain)" ]; }
 absent() { [ ! -e "$1" ]; }
 deploy() { sh source/deploy.sh "$1" 2> message; }
@@ -83,17 +83,18 @@ check "and nothing changes"             sh -c '[ "$(cat private/AGENTS.md)" = mi
 git -C pulled pull -q --ff-only 2>/dev/null
 check "pull deploys"                    deployed pulled
 check "pull leaves status clean"        clean pulled
-check "Claude imports the module notes" test "$(tail -n 1 pulled/.claude/CLAUDE.md)" = '@../AGENTS.md'
-check "Codex gets a copy of the module notes" test "$(tail -n 1 pulled/AGENTS.override.md)" = 'Text for jaspTest only.'
-check "Codex file is below its 32 KiB limit" test "$(wc -c < pulled/AGENTS.override.md)" -lt 32768
-check "skills for Codex"                test -f pulled/.agents/skills/fix-debug-analysis/SKILL.md
-check "personal settings are not deployed" absent pulled/.claude/settings.json
-printf 'A new note.\r\n' >> pulled/AGENTS.md
+check "Claude imports the module notes" test "$(cat pulled/.claude/CLAUDE.md)" = '@../AGENTS.md'
+check "which import the shared text"    grep -qF '@.agents/AGENTS.md' pulled/AGENTS.md
+check "and keep the module's own text"  grep -q '^Text for jaspTest only' pulled/AGENTS.md
+check "Claude gets the same rules"      diff -r pulled/.agents/rules pulled/.claude/rules
+check "Claude gets the same skills"     diff -r pulled/.agents/skills pulled/.claude/skills
+check "nothing else is for Claude"      test "$(ls -A pulled/.claude | tr '\n' ' ')" = 'CLAUDE.md rules skills '
+check "no warning about the module notes" sh -c '! sh source/deploy.sh pulled 2>&1 | grep -q "will not find"'
+printf 'A new note.\r\n' > pulled/AGENTS.md
 deploy pulled
-check "changed module notes reach Codex" grep -qx 'A new note.' pulled/AGENTS.override.md
-check "and stay a change to commit"     test "$(git -C pulled status --porcelain)" = ' M AGENTS.md'
+check "missing link to the shared text is reported" grep -q 'will not find the shared instructions' message
+check "changed notes stay a change to commit" test "$(git -C pulled status --porcelain)" = ' M AGENTS.md'
 git -C pulled checkout -q AGENTS.md
-deploy pulled
 mkdir -p pulled/.github/instructions
 echo mine | tee pulled/CLAUDE.md pulled/.github/copilot-instructions.md > pulled/.github/instructions/r.instructions.md
 deploy pulled
@@ -120,19 +121,20 @@ git -C cloned checkout -q master 2>/dev/null
 check "switching back deploys again"    deployed cloned
 
 git init -q --template= first
-(cd first && git pull -q ../upstream master && mkdir -p .claude/rules && echo mine > .claude/rules/r-instructions.md)
+(cd first && git pull -q ../upstream master && mkdir -p .agents/rules && echo mine > .agents/rules/r-instructions.md)
 deploy first
-check "file from before the first deployment is kept" grep -qx mine first/.claude/rules/r-instructions.md
-check "and reported by name"            grep -q 'kept locally changed: .claude/rules/r-instructions.md' message
+check "file from before the first deployment is kept" grep -qx mine first/.agents/rules/r-instructions.md
+check "and reported by name"            grep -q 'kept locally changed: .agents/rules/r-instructions.md' message
 
-echo edited >> cloned/.claude/rules/r-instructions.md
-(cd source && echo 'New rule.' >> .claude/rules/r-instructions.md && echo 'New table rule.' >> .claude/rules/jasp-tables.md &&
-  git rm -q .claude/rules/jasp-plots.md && git add -A && git commit -qm update)
+echo edited >> cloned/.agents/rules/r-instructions.md
+(cd source && echo 'New rule.' >> .agents/rules/r-instructions.md && echo 'New table rule.' >> .agents/rules/jasp-tables.md &&
+  git rm -q .agents/rules/jasp-plots.md && git add -A && git commit -qm update)
 deploy cloned
-check "update reaches unchanged files"  grep -q 'New table rule' cloned/.claude/rules/jasp-tables.md
-check "file dropped from the source is removed" absent cloned/.claude/rules/jasp-plots.md
-check "local edit is kept"              grep -qx edited cloned/.claude/rules/r-instructions.md
-check "local edit is reported"          grep -q 'kept locally changed: .claude/rules/r-instructions.md' message
+check "update reaches unchanged files"  grep -q 'New table rule' cloned/.agents/rules/jasp-tables.md
+check "and the copies for Claude"       grep -q 'New table rule' cloned/.claude/rules/jasp-tables.md
+check "file dropped from the source is removed" sh -c '[ ! -e cloned/.agents/rules/jasp-plots.md ] && [ ! -e cloned/.claude/rules/jasp-plots.md ]'
+check "local edit is kept"              grep -qx edited cloned/.agents/rules/r-instructions.md
+check "local edit is reported"          grep -q 'kept locally changed: .agents/rules/r-instructions.md' message
 
 # A command that fails must not cost any file.
 mkdir broken
@@ -159,20 +161,20 @@ check "missing shared AGENTS.md is reported" grep -q 'nothing changed' message
 check "and changes nothing"             test "$(content)" = "$before"
 git -C source add AGENTS.md
 
-echo 'Second table rule.' >> source/.claude/rules/jasp-tables.md
+echo 'Second table rule.' >> source/.agents/rules/jasp-tables.md
 git -C source add -A
-deploy_broken .claude/rules/jasp-tables.md
-check "file that cannot be written is reported" grep -q 'could not change: .claude/rules/jasp-tables.md' message
+deploy_broken .agents/rules/jasp-tables.md
+check "file that cannot be written is reported" grep -q 'could not change: .agents/rules/jasp-tables.md' message
 deploy cloned
-check "and updated the next time"       grep -q 'Second table rule' cloned/.claude/rules/jasp-tables.md
+check "and updated the next time"       grep -q 'Second table rule' cloned/.agents/rules/jasp-tables.md
 
-rm cloned/AGENTS.override.md
-mkdir cloned/AGENTS.override.md
-echo mine > cloned/AGENTS.override.md/AGENTS.override.md
+rm cloned/.agents/AGENTS.md
+mkdir cloned/.agents/AGENTS.md
+echo mine > cloned/.agents/AGENTS.md/AGENTS.md
 deploy cloned
-check "folder in place of a file is kept" grep -qx mine cloned/AGENTS.override.md/AGENTS.override.md
-check "and reported"                    grep -q 'kept locally changed:.* AGENTS.override.md' message
-rm -r cloned/AGENTS.override.md
+check "folder in place of a file is kept" grep -qx mine cloned/.agents/AGENTS.md/AGENTS.md
+check "and reported"                    grep -q 'kept locally changed:.* .agents/AGENTS.md' message
+rm -r cloned/.agents/AGENTS.md
 
 # Files behind a linked folder are not ours, whatever they contain.
 deploy cloned
@@ -181,7 +183,7 @@ ln -s "$tmp/elsewhere" cloned/.claude 2>/dev/null
 [ -L cloned/.claude ] || { rm -rf cloned/.claude; cmd //c "mklink /J cloned\\.claude elsewhere" >/dev/null; } # Windows
 check "linked folder is there"          test -L cloned/.claude
 linked=$(find elsewhere -type f -exec cat {} + | git hash-object --stdin)
-echo 'Third table rule.' >> source/.claude/rules/jasp-tables.md
+echo 'Third table rule.' >> source/.agents/rules/jasp-tables.md
 git -C source add -A
 deploy cloned
 mv cloned/.gitignore ignores
@@ -192,20 +194,20 @@ rm cloned/.claude 2>/dev/null || cmd //c "rmdir cloned\\.claude"
 mv elsewhere cloned/.claude
 deploy cloned
 
-rm cloned/.claude/rules/r-instructions.md
+rm cloned/.agents/rules/r-instructions.md
 deploy cloned
-check "deleted copy comes back updated" grep -q 'New rule' cloned/.claude/rules/r-instructions.md
+check "deleted copy comes back updated" grep -q 'New rule' cloned/.agents/rules/r-instructions.md
 check "second run does nothing"         test -z "$(sh source/deploy.sh cloned 2>&1)"
 
 git clone -q upstream partial 2>/dev/null
 (cd partial && git add -f .claude/rules/r-instructions.md && git commit -qm tracked && sed '/^\/.agents/d' .gitignore > x && mv x .gitignore)
 deploy partial
 check "committed agent file is reported" grep -q 'has committed them: .claude/rules/r-instructions.md' message
-check "file that is not ignored is reported" grep -q 'does not ignore them: .agents/skills' message
-check "and not deployed"                absent partial/.agents
+check "file that is not ignored is reported" grep -q 'does not ignore them: .agents/r-preamble.R' message
+check "and not deployed"                absent partial/.agents/rules
 (cd partial && git checkout -q .gitignore && git rm -q inst/Description.qml)
 deploy partial
-check "files go when it is no module any more" absent partial/AGENTS.override.md
+check "files go when it is no module any more" absent partial/.claude/CLAUDE.md
 
 git clone -q source copy
 (cd source && echo 'Newest rule.' >> AGENTS.md && git commit -qam newest)
@@ -229,11 +231,11 @@ check "but only once"                   sh -c '! sh copy/deploy.sh cloned 2>&1 |
 
 git init -q plain
 (cd plain && echo x > x && git add x && git commit -qm x && git checkout -q -b y)
-check "other repositories are ignored"  absent plain/.claude
+check "other repositories are ignored"  absent plain/.agents
 
 git init -q --template= old-clones/jaspOld
 (cd old-clones/jaspOld && git pull -q ../../upstream master)
-check "clone without hooks has only the module notes" absent old-clones/jaspOld/.claude
+check "clone without hooks has only the module notes" absent old-clones/jaspOld/.agents
 mkdir -p old-clones/jaspOld/.git/hooks
 echo '#!/bin/sh' > old-clones/jaspOld/.git/hooks/post-merge
 sh source/install.sh --no-template old-clones > /dev/null 2> message
@@ -251,7 +253,7 @@ sh source/install.sh --no-template old-clones > /dev/null 2>&1
 check "own line in our hook survives"   test "$(tail -n 1 old-clones/jaspOld/.git/hooks/post-checkout | tr -d '\r')" = 'exit 0'
 check "our line is there once"          test "$(grep -c '# jasp-agent-instructions' old-clones/jaspOld/.git/hooks/post-checkout)" = 1
 check "and points to this folder"       sh -c '! grep -q "old source" old-clones/jaspOld/.git/hooks/post-checkout'
-rm old-clones/jaspOld/AGENTS.override.md
+rm old-clones/jaspOld/.agents/AGENTS.md
 git -C old-clones/jaspOld checkout -q -b again 2>/dev/null
 check "and still runs"                  deployed old-clones/jaspOld
 check "a draft next to it survives"     grep -qx draft old-clones/jaspOld/.git/hooks/post-checkout.new
