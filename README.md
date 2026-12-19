@@ -37,6 +37,8 @@ From then on a clone, pull, branch switch or new worktree of a JASP module deplo
 
 Where no hooks run, such as containers and cloud agents, run `sh jasp-agent-instructions/deploy.sh path/to/module` after cloning.
 
+To diagnose a checkout, run `sh jasp-agent-instructions/deploy.sh --status path/to/module`. It checks the hooks, compares deployed files with the local instructions index, and reports configured program paths and optional `qmllint`. It does not update files, install packages, run R or start JASP. Run `setup.R` separately to verify R readiness.
+
 **Personal files:** git itself overwrites an ignored file when you switch to an older branch that has committed a file of the same name, for example `.claude/settings.local.json` in jaspBFF. Keep a copy, or use a separate worktree for such branches. The same happens to your own `AGENTS.md` in a module that ignored that file until now (jaspClassicalTests): move it away before you pull the change that adds the module's `AGENTS.md`.
 
 ## What is deployed
@@ -68,6 +70,24 @@ This needs a checkout without local changes and without an ignored `AGENTS.md` o
 
 - The line `# JASP agent files: ...` in `.gitignore` switches deployment on. `module-files/gitignore` is the only list of these files. It also has the files of other tools (Copilot, Gemini, Cursor, Windsurf), which are not deployed but should not be committed either.
 - An open pull request that changes agent files conflicts with the first commit, or silently adds new ones. Move its changes here, and check the merged branch: `git ls-files -ci --exclude-standard` must not list agent files.
+
+## Pilot the pull request check
+
+For a trial, copy [the template](module-files/pull_request_template.md) into a module at `.github/pull_request_template.md`, or merge its test section into the existing template. It asks for the reasons and evidence that a diff cannot supply. Remove the protected section when it does not apply.
+
+Run the optional Python 3 check from the module root, using the common ancestor of the PR and its target. Set `target_branch` to the upstream target ref. Both commits must be available locally.
+
+```bash
+base=$(git merge-base "$target_branch" HEAD) && python3 path/to/check-pr.py "$base" HEAD
+```
+
+The check compares committed paths without rename detection. A move shows both the deletion and addition. It reads package names only if `renv.lock` changed. It needs no R, network or third-party packages.
+
+- **Fail** on added or changed agent files covered by [the ignore list](module-files/gitignore), committed snapshot candidates, or new unclassified test scripts.
+- **Review** protected or unclassified files, deleted regression files, added testing dependencies, and changes to generated files or exports. Reviewers assess intent and evidence.
+- **CI pilot** Use a trusted copy of the checker and its ignore list in an existing job with the two commits available. The PR template is static. Include the check output in the job log. No workflow is installed by `add-module.sh`.
+
+Run `python3 test-check-pr.py` to test these rules on a disposable repository.
 
 ## How agents run R
 

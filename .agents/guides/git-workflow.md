@@ -28,12 +28,12 @@ Before committing, check the following.
 
 Brief the user and complete [snapshot review](../rules/testing-instructions.md#snapshot-review). Run the full suite on the final state. Resolve unexpected failures before asking about a pull request.
 
-Cover these points in the briefing and pull request.
+Use the module's pull request template when available. Cover these points in the briefing and pull request.
 
 - What changed, why, and which issues it fixes.
 - Consequences for users, including changed results and anything still uncertain.
 - Tests run, results, baseline failures and checks you could not complete.
-- Changed snapshots and who accepted them.
+- Changed snapshots, their test groups and who accepted them.
 - `Changed protected tests` with the required evidence, if applicable.
 
 Keep each pull request to one subject. In public, refer to `INTERNAL-jasp` issues by number only. Show the user the proposed text. Get explicit approval for each push, pull request and merge. Never force-push a shared branch.
