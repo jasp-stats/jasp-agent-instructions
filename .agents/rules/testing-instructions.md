@@ -15,8 +15,8 @@ Rscript --no-init-file -e 'source(".agents/r-preamble.R"); reinstallModule(); ag
 ```
 
 - `agentTestAnalysis("AnalysisName")` runs all tests of one analysis, in every group. `agentTestAll()` runs everything and takes 5 minutes or more. Never cancel it, and never reduce the tests to make it faster.
-- Both print a summary and return `$status` (0 = all passed), `$summary`, `$failures`, `$warnings`, `$skips`, `$tests`, `$errorModules`, `$logFile` (JSON with backtraces) and `$snapshotReviews`.
-- Skips on some platforms, deprecation warnings and errors printed in between are normal. Judge by the summary and `$failures`.
+- Both print a short summary, with at most 20 failed tests, and return `$status` (0 = all passed), `$summary`, `$failures`, `$warnings`, `$skips`, `$tests`, `$errorModules`, `$logFile` (JSON with backtraces) and `$snapshotReviews`.
+- Messages and caught errors of the analyses go to a file, which the summary names. They and skips on some platforms are normal. Judge by the summary and `$failures`.
 
 ## 2) The Four Groups
 
@@ -119,13 +119,14 @@ The test files of `library`, `verified` and `other` are generated: `jaspTools::m
 
 ## 5) New and Changed Snapshots
 
-A new or changed snapshot fails the test and leaves a candidate (`*.new.*`) next to the reference. Only a person accepts it:
+A new or changed snapshot fails the test and leaves a candidate (`*.new.*`) next to the reference. The user approves it before there is a pull request:
 
 1. Find out why it changed. If you did not intend it, fix the code.
 2. Open the review page for the user with `showToUser(x$snapshotReviews)`, or give them its path. It shows tables and figures before and after, with the differences marked. Say what changed and why. `jaspTools::reviewSnapshots(".")` makes the page without running the tests.
 3. The user accepts or declines each change there, can add comments, and exports the decisions to a file. Apply it with `jaspTools::applySnapshotReview("<file>.json", ".")`, and act on the comments it returns.
-4. Run the tests again.
+4. Run the tests again, and commit the accepted references. Never commit candidates.
 
-- **Never accept a snapshot yourself**, in any group: do not write the decisions file, rename candidates, or call `testthat::snapshot_accept()`. Do not commit candidates.
+- **Accept snapshots yourself only when the user explicitly asks for it.** "Fix the tests" or "open a pull request" is not such a request. Then name each one: `jaspTools::acceptSnapshots("<test file without test- and .R>/<snapshot>", ".")`. An error lists those that are pending. Accept only what the user meant, never a change that you cannot explain. Say in the briefing and in the pull request which ones you accepted. Protected tests also need what [Protected tests](#protected-tests) asks for.
+- Never rename candidates, write the decisions file, or call `testthat::snapshot_accept()`.
 - A plot that passes with the warning "accepted by structural fallback" looks different, although its data are the same. Report it.
 - References are never removed automatically. When you remove or rename a regression test, delete its references in the same commit.

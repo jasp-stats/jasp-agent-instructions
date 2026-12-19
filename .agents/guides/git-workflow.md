@@ -29,13 +29,14 @@ Before each commit:
 
 ## Briefing and Pull Request
 
-When the work is done, brief the user and ask whether to open a pull request. **Never push, open or merge one without their explicit approval**, and never force-push a branch that others use.
+When the work is done, brief the user, and let them approve new and changed snapshots in the [review page](../rules/testing-instructions.md#5-new-and-changed-snapshots). With no snapshot pending, ask whether to open a pull request. **Never push, open or merge one without their explicit approval**, and never force-push a branch that others use.
 
 The briefing and the pull request have the same content:
 
 - what changes and why, in a few bullet points, with links to the issues it solves (`Fixes jasp-stats/jasp-issues#1234`);
 - what users will notice, and results that change;
 - consequences that were examined, and what could not be checked;
+- snapshots that changed, and who accepted them: the user in the review page, or the agent because they asked for it;
 - `Changed protected tests`: file, old and new result, reason, evidence. Leave the heading out if there are none;
 - the result of the tests.
 

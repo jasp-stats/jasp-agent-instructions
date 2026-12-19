@@ -36,7 +36,7 @@ results <- agentRunAnalysis(jaspFile = "path/to/file.jasp", analysis = 1)     # 
 results <- agentRunAnalysis(syntax = jaspTTests::TTestOneSample(data = mtcars, dependent = ~ mpg))
 ```
 
-`agentRunAnalysis()` prints the status, errors, tables and plots as short text, each with its path in `results`. `plotDir = "<folder>"` saves the plots as PNG files for you to look at. More: [output structure](.agents/guides/jasp-output-structure.md).
+`agentRunAnalysis()` prints the status, errors, tables and plots as short text, each with its path in `results`. `plotDir = "<folder>"` saves the plots as PNG files for you to look at. Large output is cut to about 8,000 characters and names what is missing: `print(results, show = "<title or path>", maxRows = 50)` prints single elements. Never print `results` or parts of it with `str()` or as JSON. More: [output structure](.agents/guides/jasp-output-structure.md).
 
 - **Make no HTML output while you develop or test.** Use `agentRunAnalysis()`, not `runAnalysis()`. Only when a person should see the output, call `showToUser(results)`, which opens it in their browser.
 - The name of an analysis is its `func` in `inst/Description.qml`. With `hasWrappers: true` there, the function to edit is `<func>Internal`; `<func>` is its generated wrapper for R syntax.
@@ -65,7 +65,7 @@ There are four groups of tests, in files named `test-<group>-<name>.R`:
 
 - **Never change a protected test (the first three groups), its `.jasp` file or its references to make it pass.** If the test itself is clearly wrong, or a result changes on purpose, follow [Protected tests](.agents/rules/testing-instructions.md#protected-tests) and say so to the user and in the pull request.
 - Files named `test-<analysisname>.R` are from before this division. Treat them as protected, and add new tests to `test-regression-<analysisname>.R`.
-- **Never accept a new or changed snapshot yourself.** Show the user the review page, which compares tables and figures: `showToUser(x$snapshotReviews)`.
+- **The user approves every new or changed snapshot before there is a pull request**, in the review page that compares tables and figures: `showToUser(x$snapshotReviews)`. Accept snapshots yourself only when the user explicitly asks for it, see [Snapshots](.agents/rules/testing-instructions.md#5-new-and-changed-snapshots).
 
 ## Workflow
 
@@ -77,7 +77,7 @@ Work on a branch, never on `master`. To fix a bug, use the skill [fix-bug](.agen
 4. Run all tests, to see that nothing else changed.
 5. Examine what else the change affects: other analyses that use the code, saved `.jasp` files, R syntax, other modules.
 6. Solve the problems you find, and go back to step 4.
-7. Commit with informative messages, brief the user, and ask whether to open a pull request.
+7. Commit with informative messages, brief the user, let them approve changed snapshots in the review page, and ask whether to open a pull request.
 
 **Never push, open a pull request or merge without the explicit approval of the user.** Commits, pull requests and the briefing: [git workflow](.agents/guides/git-workflow.md).
 

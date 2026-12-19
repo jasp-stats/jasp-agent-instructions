@@ -85,9 +85,9 @@ Commit as described in the [git workflow](../../guides/git-workflow.md), and bri
 - **Tests:** the regression test you added, and the result of the whole suite.
 - **Consequences:** what changes for users, and one line for each point of step 5 with what you ran and what it showed. If you left a point out, say why.
 - **Changed protected tests**, if any, each with its reason and evidence.
-- **Snapshots** that wait for a review, opened with `showToUser(x$snapshotReviews)`.
+- **Changed tables and figures:** open the review page with `showToUser(x$snapshotReviews)`, and say why each one changed.
 
-Then ask whether to open a pull request. Do not push before the answer.
+The user approves these changes first, as [New and Changed Snapshots](../../rules/testing-instructions.md#5-new-and-changed-snapshots) describes. Apply their decisions, run the tests again and commit the references. Then ask whether to open a pull request. Do not push before the answer.
 
 ---
 
