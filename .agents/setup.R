@@ -57,15 +57,18 @@ if (!is.null(committed)) writeBin(committed, activate)
 # The same path as in r-preamble.R
 toolsLibrary <- file.path(tools::R_user_dir("jasp-agents", "cache"), paste0("R-", getRversion()[, 1:2], "-", R.version$platform))
 dir.create(toolsLibrary, recursive = TRUE, showWarnings = FALSE)
-hasTools <- function() {
-  exports <- file.path(toolsLibrary, "jaspTools", "NAMESPACE")
-  file.exists(exports) && any(grepl("agentRunAnalysis", readLines(exports), fixed = TRUE))
+requiredTools <- c("agentRunAnalysis", "acceptSnapshots")
+missingTools <- function() {
+  if (!file.exists(file.path(toolsLibrary, "jaspTools", "NAMESPACE")))
+    return(requiredTools)
+  setdiff(requiredTools, parseNamespaceFile("jaspTools", toolsLibrary)$exports)
 }
-if ("--update" %in% commandArgs(TRUE) || !hasTools())
+if ("--update" %in% commandArgs(TRUE) || length(missingTools()) > 0L)
   install("the packages for testing",
           renv::install(c("jasp-stats/jaspTools", "jasp-stats/jaspSyntax@development"), library = toolsLibrary, prompt = FALSE))
-if (!hasTools())
-  problem("jaspTools in ", toolsLibrary, " has no agentRunAnalysis().")
+missing <- missingTools()
+if (length(missing))
+  problem("jaspTools in ", toolsLibrary, " lacks ", paste(missing, collapse = ", "), ".")
 
 .libPaths(c(.libPaths(), toolsLibrary))
 library(jaspTools, lib.loc = toolsLibrary)
