@@ -43,9 +43,9 @@ The user reviews new and changed snapshots before a pull request. Accept them yo
 
 Work on a branch. Follow [fix-bug](.agents/skills/fix-bug/SKILL.md) for bugs and the [git workflow](.agents/guides/git-workflow.md) for branches, commits, briefings and pull requests. **Never push, open a pull request or merge without explicit user approval for that action.**
 
-- For user-visible changes, add one short bullet to the top section of `NEWS.md` under Added, Changed, Fixed or Deprecated / Removed. Link the issue if available.
+- For every bug fix, increment the fourth component of `Version:` in `DESCRIPTION` by one and add a `Fixed` entry under `# <moduleName> (development version)` in `NEWS.md`. Create the section if missing. Follow [versioning and NEWS](.agents/guides/git-workflow.md#versioning-and-news) for all user-visible changes. Only create a beta or module release on explicit human request.
 - Preserve the meaning of released analyses in saved files. Check [upgrades](.agents/guides/registration-and-upgrades.md#upgrades) when changing options, values, defaults or analysis names.
-- For a new analysis, add the R function, QML form, registration, exports, regression tests and NEWS entry. Leave `Version:` in `DESCRIPTION` to CI.
+- For a new analysis, add the R function, QML form, registration, exports, regression tests and NEWS entry.
 
 ## Rules and guides
 

@@ -32,8 +32,8 @@ Upgrades
 	Upgrade
 	{
 		functionName:	"MyAnalysis"	// the func of Description.qml, without Internal
-		fromVersion:	"0.98.3"
-		toVersion:		"0.98.4"
+		fromVersion:	"0.98.3.1"
+		toVersion:		"0.98.3.2"
 
 		ChangeRename { from: "oldOptionName"; to: "newOptionName" }
 
@@ -55,7 +55,7 @@ Upgrades
 }
 ```
 
-- **Versions** are those of the module. An upgrade is applied to files saved with `fromVersion` or older, so use the current `Version:` in `DESCRIPTION` of the upstream default branch as `fromVersion`, and the next patch version, which CI sets after the merge, as `toVersion`.
+- **Versions** are those of the module. An upgrade applies to files saved with `fromVersion` or older. Use the module version before the change as `fromVersion` and the [new version](git-workflow.md#versioning-and-news) in `DESCRIPTION` as `toVersion`.
 - Have only one `Upgrade` for the same `functionName` and `fromVersion`, and add your change to it if it exists. With two, neither is applied. JASP applies upgrades of later versions one after the other.
 - Changes run in the order you write them. Others are `ChangeCopy`, `ChangeSetValue`, `ChangeRemove`, with an optional `condition`. `ChangeJS` is skipped if the option does not exist, unless you set `isNewOption: true`. See the [upgrade guide](https://github.com/jasp-stats/jasp-desktop/blob/development/Docs/development/jasp-upgrade-qml.md).
 - Test it with a `.jasp` file saved by the old version: `jaspTools::runAnalysisFromJaspFile()` applies the upgrades. Compare the results, because headless R reports neither a skipped change nor a duplicate `Upgrade`.

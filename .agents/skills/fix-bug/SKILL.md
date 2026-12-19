@@ -51,7 +51,7 @@ Check that you see what was reported: the status, the error in an element, the w
 
 **Find the cause.** Follow the stack trace through the code and compare the options with the form. If necessary, [inspect intermediate values](#looking-at-values).
 
-Write a [regression test](../../rules/testing-instructions.md#regression-tests) that fails before the fix. Make the smallest change that fully addresses the cause.
+Write a [regression test](../../rules/testing-instructions.md#regression-tests) that fails before the fix. Make the smallest change that fully addresses the cause. Include the [patch bump and NEWS entry](../../../.agents/guides/git-workflow.md#versioning-and-news) with the fix. Keep that bump through follow-up edits and retests.
 
 ## 4) Did anything else change?
 
