@@ -9,31 +9,11 @@ description: >
 
 # Test in JASP
 
-JASP 0.98 and later can be controlled over JSON-RPC 2.0, directly or with its
-MCP server: load data, create an analysis, set its options, read its results.
-Use jaspTools for ordinary development and for tests. Use JASP when the answer
-depends on the real application.
+Use the development build listed under *This Computer* in `.agents/AGENTS.md` for an isolated run. With a release, ask the user to load the developer module. If a development build is needed, suggest a [nightly](https://static.jasp-stats.org/Nightlies/). Build from source only on request, following the [platform guide](https://github.com/jasp-stats/jasp-desktop/tree/development/Docs/development).
 
-Look under *This Computer* at the end of `.agents/AGENTS.md` for the JASP to use:
+## 1) Choose an instance
 
-| JASP | What you can do with it |
-|------|-------------------------|
-| Development build | Everything below by yourself, in an instance of your own |
-| Release | The same, but a person has to load your version of the module |
-
-If no development build is there and you need one, ask the user. They can
-download the newest [nightly](https://static.jasp-stats.org/Nightlies/), or have
-you build JASP from source, which takes many gigabytes and up to hours the first
-time. Build only when they ask for it, and follow `jasp-build-guide-*.md` for their
-system in the [development docs](https://github.com/jasp-stats/jasp-desktop/tree/development/Docs/development).
-Then offer to add its path to the file named under *This Computer*.
-
-## 1) Whose JASP is it?
-
-Every call acts on one running JASP, with the data and analyses open in it.
-There is no undo, and releases up to 0.99 have no call that removes an analysis.
-
-**Best: an instance of your own.** Development builds accept `--rpcPort=<free port>`,
+**Your own instance.** Development builds accept `--rpcPort=<free port>`,
 which switches RPC on for that session. Give the process a profile of its own,
 because JASP otherwise shares settings, the developer module and autosaves with
 the user's JASP: on Windows set `APPDATA`, `LOCALAPPDATA` and `USERPROFILE` to a
@@ -42,7 +22,7 @@ this does not separate the settings, so treat it as the user's JASP. Note the
 process id, check that this process listens on the port, and at the end stop
 only this process.
 
-**Otherwise: the user's JASP**, if they asked for it or agree. First look, with
+**The user's JASP.** Use only with permission. First look, with
 read-only calls (`ping`, `data_info`, `analyses_list`, `modules_list`). Then tell
 the user what is open and what you want to do, and wait for a yes before the
 first call that changes anything. The data and results you see may be
@@ -50,8 +30,10 @@ confidential. Never close or kill it, and never end all JASP processes at once.
 
 ## 2) Connect
 
+Set `port` to the verified RPC port of the chosen instance.
+
 ```bash
-curl -sS http://127.0.0.1:48164/rpc -H 'Content-Type: application/json' \
+curl -sS "http://127.0.0.1:${port}/rpc" -H 'Content-Type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"ping","params":{}}'
 ```
 
@@ -59,12 +41,7 @@ This answers `"message": "pong"`, which does not tell you whose JASP it is. No
 answer: ask the user to switch on *Preferences > Advanced > Remote control >
 Enable JASP-RPC server*. The address and port are shown there.
 
-`rpc_discover` lists the methods of this JASP with their parameters. Check it
-before you rely on one: development builds have `module_installDeveloper`,
-`module_uninstallDeveloper`, `analysis_remove`, `analysis_setFilter` and
-`data_close`, releases up to 0.99 do not. If the MCP server of jasp-stats/jasp-mcp is configured, its
-`jasp_<method>` tools are the same calls. Keep `timeoutMs` below 60000 there,
-because it stops waiting after 60 seconds.
+Check `rpc_discover` for supported methods and parameters. Releases through 0.99 lack `module_installDeveloper`, `module_uninstallDeveloper`, `analysis_remove`, `analysis_setFilter` and `data_close`. The MCP server exposes RPC methods as `jasp_<method>`. Keep `timeoutMs` below the client's timeout (e.g. 45000 for a 60-second timeout).
 
 Send one call at a time. While one is running, every other call, even `ping`, is
 refused with error `-32000`.

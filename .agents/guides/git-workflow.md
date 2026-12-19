@@ -1,49 +1,45 @@
 # Commits and Pull Requests
 
-## Before You Start
+## Before you start
 
-Work on a branch from the current `master`: `git fetch`, then `git switch -c fix/<short-description> origin/master`. Names start with `fix/`, `feature/`, `refactor/`, `test/` or `docs/`. Never commit to `master`.
+Identify the remote for `jasp-stats/<module>` with `git remote -v` and its default branch with `git remote show <remote>`. Fetch it. For new work, branch from `<remote>/<default>` using `fix/`, `feature/`, `refactor/`, `test/` or `docs/`. Preserve existing work. Never commit directly to the default branch.
 
 ## Commits
 
-Commit locally whenever a part is finished. One commit has one purpose. Add files by name, not with `git add -A`.
+Commit each finished change locally. Give it one purpose. Use a short first line (about 70 characters) starting with `feat`, `fix`, `refactor`, `test`, `docs`, `i18n` or `chore`. Explain why in the body if needed.
 
 ```
 fix: use Welch df for CI of mean difference
 
-CI used the Student df also when only Welch was selected.
+The CI used Student df even when only Welch was selected.
 
 Fixes jasp-stats/jasp-issues#1234
 ```
 
-- The first line has a type (`feat`, `fix`, `refactor`, `test`, `docs`, `i18n`, `chore`) and says what changes, in up to about 70 characters.
-- The text below says why: the cause of a bug, the reason for a choice, what users will notice. Leave it out if the first line says it all.
-- Changed protected tests go into a commit of their own, with the reason.
+Before committing, check the following.
 
-Before each commit:
+- Run targeted tests. Fix regressions, document pre-existing failures and leave pending snapshots for review.
+- Remove debug code. Check that R, QML, `$dependOn()`, translations and `NEWS.md` agree.
+- Stage files by name. Exclude snapshot candidates (`*.new.*`), manual edits to generated files, deployed agent files, user data, credentials and personal settings.
+- Commit approved [protected test changes](../rules/testing-instructions.md#protected-tests) separately with their rationale.
+- For large changes or changes to results, have a person or read-only subagent review the diff independently.
 
-- All tests ran. Failures are fixed in the code, not in the tests.
-- Debugging code is gone, and R code, QML form, `$dependOn()`, translations and `NEWS.md` agree with each other.
-- Nothing is staged that does not belong there: snapshot candidates (`*.new.*`), generated files that you edited by hand, agent files other than `AGENTS.md` (never `git add -f` them), data of users, credentials, personal settings.
-- For a larger change, or one that alters results: somebody who did not write it has read the diff, a person or a read-only subagent that gets the purpose and the diff.
+## Briefing and pull request
 
-## Briefing and Pull Request
+Brief the user and complete [snapshot review](../rules/testing-instructions.md#snapshot-review). Run the full suite on the final state. Resolve unexpected failures before asking about a pull request.
 
-When the work is done, brief the user, and let them approve new and changed snapshots in the [review page](../rules/testing-instructions.md#5-new-and-changed-snapshots). With no snapshot pending, ask whether to open a pull request. **Never push, open or merge one without their explicit approval**, and never force-push a branch that others use.
+Cover these points in the briefing and pull request.
 
-The briefing and the pull request have the same content:
+- What changed, why, and which issues it fixes.
+- Consequences for users, including changed results and anything still uncertain.
+- Tests run, results, baseline failures and checks you could not complete.
+- Changed snapshots and who accepted them.
+- `Changed protected tests` with the required evidence, if applicable.
 
-- what changes and why, in a few bullet points, with links to the issues it solves (`Fixes jasp-stats/jasp-issues#1234`);
-- what users will notice, and results that change;
-- consequences that were examined, and what could not be checked;
-- snapshots that changed, and who accepted them: the user in the review page, or the agent because they asked for it;
-- `Changed protected tests`: file, old and new result, reason, evidence. Leave the heading out if there are none;
-- the result of the tests.
-
-Pull requests are public. Issues in `INTERNAL-jasp` get at most their number. Keep one pull request to one subject, and show the user its text before you post it.
+Keep each pull request to one subject. In public, refer to `INTERNAL-jasp` issues by number only. Show the user the proposed text. Get explicit approval for each push, pull request and merge. Never force-push a shared branch.
 
 ## After the Pull Request
 
 - `unittests.yml` runs the tests on macOS, Windows and Linux with the packages of `renv.lock`. Only its job with the newest packages may fail. If a test fails on one platform only, look for a numerical difference first. Artifacts named `snapshot-diffs*` hold changed plots.
 - `i18nCheck.yml` checks translations, and `remind-news.yml` asks for an entry in `NEWS.md`.
-- After a merge, CI commits to `master` (version number, R wrappers), so fetch before you start new work.
+- After a merge, fetch the upstream branch to pick up CI's version and wrapper updates.

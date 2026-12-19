@@ -88,6 +88,18 @@ check "Claude imports the module notes" test "$(cat pulled/.claude/CLAUDE.md)" =
 check "which import the shared text"    grep -qF '@.agents/AGENTS.md' pulled/AGENTS.md
 check "and keep the module's own text"  grep -q '^Text for jaspTest only' pulled/AGENTS.md
 check "guides are not loaded by Claude" sh -c '[ -f pulled/.agents/guides/jasp-tables.md ] && ! grep -rq "# Tables" pulled/.claude'
+# Resolve relative Markdown links from each deployed copy, including Claude's.
+links_work() {
+  for file in "$@"; do
+    dir=${file%/*}
+    for path in $(grep -oE '\]\([^)#]+\.md[)#]' "$file" | cut -c3- | tr -d ')#'); do
+      case "$path" in http*) continue ;; esac
+      [ -f "$dir/$path" ] || return 1
+    done
+  done
+}
+check "shared links resolve after deployment" links_work pulled/.agents/AGENTS.md pulled/.agents/rules/*.md pulled/.agents/guides/*.md pulled/.agents/skills/*/SKILL.md
+check "Claude links resolve after deployment" links_work pulled/.claude/rules/*.md pulled/.claude/skills/*/SKILL.md
 check "agents learn that no paths are set" grep -q "paths of R and JASP are not known.*source/this-computer.md" pulled/.agents/AGENTS.md
 echo '- Rscript: `/opt/R/bin/Rscript`' > source/this-computer.md
 deploy pulled

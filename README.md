@@ -23,7 +23,7 @@ It first asks where R and JASP are, so that agents can use them, and writes the 
 
 - **Rscript** must be the R version of the modules' `renv.lock`, now 4.5, with renv in your personal library: `install.packages("renv")`. Version 1.2.3 of renv does not work.
 - **JASP development build** is optional. With one, agents can load a module into JASP and test it there without your help. The easiest is a [nightly](https://static.jasp-stats.org/Nightlies/).
-- **qmllint**, which comes with Qt, should be on the PATH, so that agents can check QML files.
+- **qmllint** is optional. Agents check QML syntax with it when it is on `PATH`.
 - **GITHUB_PAT** should be set if you work on several modules. Without a token, GitHub allows 60 requests per hour, and setting up one module can use most of them.
 
 `install.sh` adds a `post-checkout` and a `post-merge` hook to your git template folder (`init.templateDir`, `~/.git-templates` if unset), which every new clone copies, and to the existing modules in the folders you name. `--no-template` changes only those modules. It never changes hooks of your own and does not work with `core.hooksPath`; it then prints the line to add to your hooks.
@@ -71,7 +71,7 @@ This needs a checkout without local changes and without an ignored `AGENTS.md` o
 
 ## How agents run R
 
-Agents call `Rscript`. Once per checkout, `setup.R` installs the packages of the module, in the versions of `renv.lock`, into its renv library, and the packages for testing into a library that all modules share (`tools::R_user_dir("jasp-agents", "cache")`). With `--update` it also gets the newest jaspTools:
+Agents call `Rscript`. Once per checkout, `setup.R` installs the packages of the module, in the versions of `renv.lock`, into its renv library, and the packages for testing into a library that all modules share (`tools::R_user_dir("jasp-agents", "cache")`). With `--update` it also updates jaspTools and jaspSyntax:
 
 ```bash
 Rscript --no-init-file .agents/setup.R
@@ -96,15 +96,11 @@ In Codex, invoke them with `$fix-bug` and `$test-in-jasp`.
 
 - Only instructions and workflows that everyone should follow belong here. Hooks, permissions, models and paths are personal choices, and text about one module belongs in that module's `AGENTS.md`.
 - Each text exists once. Edit `AGENTS.md` and `.agents/`; the copies in `.claude/` are generated.
-- Agents load only what they need. `AGENTS.md` is read in every session, so it has what every change needs, in about 8 KB. `rules/` are for what every change to a kind of file needs, and start with a `paths:` list: without it, Claude Code loads them always. Everything else is in `guides/` or `skills/`. Link new files in `AGENTS.md`.
+- Agents load only what they need. `AGENTS.md` is read in every session, so it has what every change needs, in about 5 KB. `rules/` are for what every change to a kind of file needs, and start with a `paths:` list: without it, Claude Code loads them always. Everything else is in `guides/` or `skills/`. Link new files in `AGENTS.md`.
 - `deploy.sh` deploys committed and staged files, so `git add` is enough to try a change in a module.
 - Run `sh test-deploy.sh` after changing a script.
 
 ## Contributing
-
-This repository is continuously updated as instruction files are refined and best practices evolve.
-
-To contribute:
 
 1. Create a pull request with your proposed changes
 2. Assign either **@fbartos** or **@vandenman** as reviewers

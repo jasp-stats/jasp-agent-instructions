@@ -5,11 +5,9 @@ paths:
 
 # R Code
 
-Read [module architecture](jasp-module-architecture.md) first: how the form, JASP and R work together.
+## Options and data
 
-## 1) Options and Data
-
-- Read options with `options[["name"]]`, which does not match partially. Their names are fixed by the form. No defaults, aliases or fallbacks in R.
+- Read options with `options[["name"]]` to avoid partial matching. Follow the [form contract](jasp-module-architecture.md#options).
 - Never override a visible choice of the user in R, e.g., computing a t-test while the form says z. Restrict the form instead, and upgrade saved files.
 - A control that is hidden or disabled still sends its last value. Check that the option applies before you use it, and skip it quietly otherwise.
 - Read only the columns that you need.
@@ -30,11 +28,9 @@ Read [module architecture](jasp-module-architecture.md) first: how the form, JAS
 
 This stops the analysis with a clear message. Without `exitAnalysisIfErrors = TRUE` it returns the errors. Other checks: `missingValues`, `negativeValues`, `limits` (`limits.min`, `limits.max`), `varCovData` (positive definite), `modelInteractions` (lower-order terms exist). For checks of your own, use `.quitAnalysis(gettext("..."))`.
 
-**Errors while computing:** catch them with `try()` and show them on the element with `$setError()`, see [containers and errors](../guides/jasp-containers-and-errors.md). An assumption that is violated for one value belongs in a footnote.
+**Errors while computing:** catch them with `try()` and show them on the element with `$setError()`, see [containers and errors](../../.agents/guides/jasp-containers-and-errors.md). An assumption that is violated for one value belongs in a footnote.
 
-## 2) Helpers in jaspBase
-
-Use them instead of your own:
+## Helpers in jaspBase
 
 | Helper | Use |
 |--------|-----|
@@ -44,17 +40,15 @@ Use them instead of your own:
 | `createMixedColumn(values, types)`, `createMixedRow(value, type)` | Cells of different types in one table column |
 | `isTryError()`, `.extractErrorMessage()` | Errors of `try()` |
 
-In modules whose `NAMESPACE` has `import(jaspBase)`, they and the `createJasp*()` functions need no `jaspBase::`.
+With `import(jaspBase)` in `NAMESPACE`, omit `jaspBase::` for these helpers and `createJasp*()` functions.
 
 All elements take `$position`, `$dependOn()`, `$addCitation()` and `$info` (help for the output). You can also give `dependencies` and `position` when you create them: `createJaspTable(title, dependencies = c("a", "b"), position = 1)`.
 
-## 3) Text
+## Text
 
-All text that users see goes through `gettext()`, or `gettextf()` with `%1$s`, `%2$s`, ... for values. A percent sign in `gettextf()` is `%%`. Non-ASCII characters are written as `\u03C9`. Anything beyond that: [translation.md](../guides/translation.md).
+Use `gettext()` or `gettextf()` for [user-facing text](../../.agents/guides/translation.md). Error messages should identify the problem and how to fix it.
 
-An error message says what is wrong and what the user can do, with the names and numbers: `gettextf("Number of factor levels is %1$s in %2$s", levels, variable)`.
-
-## 4) Style
+## Style
 
 Follow the [R style guide](https://github.com/jasp-stats/jasp-desktop/blob/development/Docs/development/r-style-guide.md) and the code around yours:
 
@@ -66,4 +60,4 @@ Follow the [R style guide](https://github.com/jasp-stats/jasp-desktop/blob/devel
 - Helpers start with a dot: `.computeModel()`, `.summaryTable()`.
 - Keep the keys in `jaspResults[["..."]]` stable. Tests use them.
 - Short functions, no global state, no printing and no files.
-- New files start with the copyright notice of the other files. Mark to-dos as `# TODO(username) ...`.
+- Use the module's copyright notice in new files.

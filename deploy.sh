@@ -36,15 +36,15 @@ src=$(cd "$src" && git rev-parse --show-toplevel) || exit 0 # D:/... on Windows
 build_stage() {
   (cd "$src" && git ls-files AGENTS.md .agents .claude) > "$state/sources" || return 1
   (cd "$src" && git checkout-index --prefix="$stage/" --stdin) < "$state/sources" || return 1
-  [ -s "$stage/AGENTS.md" ] && mv "$stage/AGENTS.md" "$stage/.agents/AGENTS.md" || return 1
+  # The shared file moves down one directory. Keep Markdown links relative to it.
+  [ -s "$stage/AGENTS.md" ] && mv "$stage/AGENTS.md" "$state/AGENTS.md" || return 1
+  sed 's|](\.agents/|](|g' "$state/AGENTS.md" > "$stage/.agents/AGENTS.md" || return 1
 
   cat >> "$stage/.agents/AGENTS.md" <<END || return 1
 
 ## Agent Files
 
-\`.agents/\`, with these shared instructions, and \`.claude/\` are git-ignored copies. Never edit or commit them here. Change the source in \`$src\` (jasp-stats/jasp-agent-instructions).
-
-\`AGENTS.md\` in the main folder belongs to this module and is committed. It is only for what holds for this module alone. When you learn such a thing and it will matter again, add it there, together with the change it belongs to. No general rules, no personal paths.
+\`.agents/\` and \`.claude/\` are ignored copies. Edit shared files in \`$src\` (jasp-stats/jasp-agent-instructions). Commit lasting module-specific notes in the module's root \`AGENTS.md\` with the relevant code. Keep personal paths out.
 
 ## This Computer
 

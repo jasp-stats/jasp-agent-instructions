@@ -6,32 +6,20 @@ paths:
 
 # Tests
 
-Modules test their analyses with jaspTools, on top of testthat and vdiffr. The [jaspTools README](https://github.com/jasp-stats/jaspTools#3-testing-jasp-analyses) is the reference for its functions.
+Use the test commands in the Tests section of `.agents/AGENTS.md`. Judge the run by `x$status` (0 for success), `x$failures` and `x$warnings`. See `x$logFile` for backtraces. Caught errors in the log and platform-specific skips can be expected. Never reduce coverage to speed up a run.
 
-## 1) Running Tests
-
-```bash
-Rscript --no-init-file -e 'source(".agents/r-preamble.R"); reinstallModule(); agentTestAnalysis("AnalysisName")'
-```
-
-- `agentTestAnalysis("AnalysisName")` runs all tests of one analysis, in every group. `agentTestAll()` runs everything and takes 5 minutes or more. Never cancel it, and never reduce the tests to make it faster.
-- Both print a short summary, with at most 20 failed tests, and return `$status` (0 = all passed), `$summary`, `$failures`, `$warnings`, `$skips`, `$tests`, `$errorModules`, `$logFile` (JSON with backtraces) and `$snapshotReviews`.
-- Messages and caught errors of the analyses go to a file, which the summary names. They and skips on some platforms are normal. Judge by the summary and `$failures`.
-
-## 2) The Four Groups
+## Test groups
 
 | Group | `.jasp` files | Test files | What it is |
 |-------|---------------|------------|------------|
-| `library` | `inst/examples/` | `test-library-<file>.R` | Examples of high quality, which users open from the Data Library |
-| `verified` | `tests/testthat/jaspfiles/verified/`, or none for a script | `test-verified-<name>.R` | Results validated against a known source, which the test or file names |
-| `other` | `tests/testthat/jaspfiles/other/` | `test-other-<file>.R` | Files that a person has inspected, less polished than the examples |
-| `regression` | `tests/testthat/jaspfiles/regression/`, only if a test needs one | `test-regression-<analysisname>.R` | Tests that developers and agents add along the way |
+| `library` | `inst/examples/` | `test-library-<file>.R` | Examples in the Data Library |
+| `verified` | `tests/testthat/jaspfiles/verified/` or a script alone | `test-verified-<name>.R` | Results checked against a named source |
+| `other` | `tests/testthat/jaspfiles/other/` | `test-other-<file>.R` | Files inspected by a person |
+| `regression` | `tests/testthat/jaspfiles/regression/` only if needed | `test-regression-<analysisname>.R` | Development tests |
 
 The references of a test file are in `tests/testthat/_snaps/<test file without "test-" and ".R">/`: tables as `*.table.json`, HTML as `*.html`, plots as `*.svg` with their data in `reference_plotobject/`.
 
-Files named `test-<analysisname>.R` mix all of this, because they are from before this division. Treat them as protected. Do not sort or move their tests unless asked.
-
-Other files: `helper-*.R` hold what several test files share, `setup-snapshots.R` (or a similar name) keeps references from being deleted. Keep both.
+Keep shared `helper-*.R` files and snapshot setup files. Leave unclassified tests in place unless asked to sort them.
 
 ### Protected tests
 
@@ -40,24 +28,19 @@ Other files: `helper-*.R` hold what several test files share, `setup-snapshots.R
 - **The test or its reference is wrong**, and you have evidence from outside the module: a published result, another package, a derivation.
 - **The result changes on purpose**, because the user asked for a change that shows in it.
 
-Then:
+1. Present the evidence and get approval before editing.
+2. Commit only the approved changes separately.
+3. Document them under `Changed protected tests` in the briefing and pull request. Include the file, old and new results, reason and evidence. Request maintainer review.
 
-1. Ask the user before you change anything, with the evidence.
-2. Change only what the reason covers, in a commit of its own.
-3. List every changed test in the briefing and in the pull request, under the heading `Changed protected tests`: the file, the old and the new result, the reason and the evidence. Ask for a review by a maintainer of the module.
+Suggest new protected tests for a person to supply or inspect. Never hand-edit tests generated from `.jasp` files. Regenerate them with `jaspTools::makeTestsFromExamples(overwrite = TRUE)` only when explicitly asked.
 
-Never add a protected test by yourself either. Suggest it, and let a person provide or inspect the file.
-
-### Regression tests
+## Regression tests
 
 Add tests here for every bug you fix, and for new output, options and calculations. Change or remove them when the behaviour they describe changes on purpose, and say so in the briefing.
 
-- One file per analysis, with the name of the analysis in lower case. `agentTestAnalysis()` finds it by this name, and other files by a `runAnalysis("AnalysisName"` in them. A bug in several analyses gets a test in the file of each.
-- The title says what must hold, with the link of the issue: `test_that("CI is missing, not wrong, for one observation (jasp-issues#1234)", ...)`.
-- Make sure that the test fails without your change.
-- Check what the bug was about, not the whole output. A test that checks one value or message needs no snapshot, and does not fail when something else changes.
-
-## 3) Writing a Regression Test
+- Use one file per affected analysis with its name in lowercase. `agentTestAnalysis()` matches this name or a literal `runAnalysis("AnalysisName"` call.
+- State the expected behaviour and issue number in the title. For bugs, verify the test fails before the fix.
+- Check the affected value or message directly. Use snapshots when the whole output matters.
 
 ```r
 test_that("effect size has the sign of the difference (jasp-issues#1234)", {
@@ -83,9 +66,8 @@ test_that("effect size has the sign of the difference (jasp-issues#1234)", {
   ```
 - **Names of snapshots** must be unique within the file: lower-case letters, digits, `_` and `-`.
 - **Errors:** `results[["status"]]` is `"validationError"` for a failed input check and `"fatalError"` for a crash, with the message in `results[["results"]][["errorMessage"]]`. `runAnalysis()` itself stops when the form refuses an option.
-- In tests, `runAnalysis()` is quiet and opens nothing.
 
-`agentRunAnalysis()` prints the path of each element. Use it to find what to test.
+Use the element paths printed by `agentRunAnalysis()` to write assertions.
 
 ### From a bug report
 
@@ -98,7 +80,7 @@ results  <- jaspTools::runAnalysisFromJaspFile(jaspFile, analysis = 1)
 
 ### Numerical tolerance
 
-Continuous values in a table snapshot pass when they differ by at most the larger of `atol` (1e-12) and `rtol` (1e-8) times the larger of the two absolute values. For p-values, `atol` is 0. Optimizers and MCMC differ more between platforms. Then set a tolerance that covers this difference and still detects a change that matters:
+Table snapshots allow `max(atol, rtol * max(abs(old), abs(new)))`. Defaults are `atol = 1e-12` (0 for p-values) and `rtol = 1e-8`. For platform differences in optimizers or MCMC, use the smallest justified tolerance that still catches meaningful changes.
 
 ```r
 jaspTools::local_table_snapshot_tolerance(rtol = 1e-5)   # at the top of the file
@@ -107,17 +89,7 @@ jaspTools::expect_snapshot_table(table, "model", columns = list(estimate = list(
 
 `expect_equal_plots()` has a `tolerance` for the data of the plot. Never raise a tolerance just to make a test pass.
 
-### Older tests
-
-`expect_equal_tables(table[["data"]], list(...))` compares with a flat list of the values, row by row, with the fields of each row in alphabetical order. It keeps working. `jaspTools::migrateSnapshotTests(".")` lists these tests and converts them with `apply = TRUE`. Do this only when asked.
-
-## 4) Tests From `.jasp` Files
-
-The test files of `library`, `verified` and `other` are generated: `jaspTools::makeTestsFromExamples()` writes one for every `.jasp` file that has none. They run the R syntax of each analysis on the data of the file. In some modules CI does this for new files. Never edit them by hand. Generate them again (`overwrite = TRUE`) only when asked, because this replaces protected tests.
-
-`jaspTools::examplePath("<file>.jasp", source = "library")` gives the path of such a file; the other sources are `"verified"` and `"other"`.
-
-## 5) New and Changed Snapshots
+## Snapshot review
 
 A new or changed snapshot fails the test and leaves a candidate (`*.new.*`) next to the reference. The user approves it before there is a pull request:
 
@@ -126,7 +98,11 @@ A new or changed snapshot fails the test and leaves a candidate (`*.new.*`) next
 3. The user accepts or declines each change there, can add comments, and exports the decisions to a file. Apply it with `jaspTools::applySnapshotReview("<file>.json", ".")`, and act on the comments it returns.
 4. Run the tests again, and commit the accepted references. Never commit candidates.
 
-- **Accept snapshots yourself only when the user explicitly asks for it.** "Fix the tests" or "open a pull request" is not such a request. Then name each one: `jaspTools::acceptSnapshots("<test file without test- and .R>/<snapshot>", ".")`. An error lists those that are pending. Accept only what the user meant, never a change that you cannot explain. Say in the briefing and in the pull request which ones you accepted. Protected tests also need what [Protected tests](#protected-tests) asks for.
+- Accept snapshots yourself only on explicit request. “Fix the tests” or “open a pull request” gives no such permission. Use `jaspTools::acceptSnapshots("<test file without test- and .R>/<snapshot>", ".")` for each authorized, explained change. Report each in the briefing and pull request. [Protected tests](#protected-tests) require separate approval.
 - Never rename candidates, write the decisions file, or call `testthat::snapshot_accept()`.
 - A plot that passes with the warning "accepted by structural fallback" looks different, although its data are the same. Report it.
 - References are never removed automatically. When you remove or rename a regression test, delete its references in the same commit.
+
+## Maintenance
+
+Only migrate legacy `expect_equal_tables()` tests when asked. Preview with `jaspTools::migrateSnapshotTests(".")` before using `apply = TRUE`. For generated fixtures use `jaspTools::examplePath("<file>.jasp", source = "library")` with source `library`, `verified` or `other`.

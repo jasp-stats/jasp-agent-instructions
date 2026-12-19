@@ -1,6 +1,14 @@
 # Structure of the Results
 
-What `agentRunAnalysis()` and `runAnalysis()` return. `agentRunAnalysis()` prints the path of every element, so start there.
+`agentRunAnalysis()` prints short results with element paths. Pass `plotDir = "<folder>"` to save PNGs. For output truncated at about 8,000 characters, use `print(results, show = "<title or path>", maxRows = 50)`.
+
+You can supply a data.frame instead of a built-in dataset, select an analysis in a `.jasp` file by position or name, or run R syntax directly.
+
+```r
+results <- agentRunAnalysis(syntax = jaspTTests::TTestOneSample(data = mtcars, dependent = ~ mpg))
+```
+
+Both `agentRunAnalysis()` and `runAnalysis()` return the following structure.
 
 ```r
 results$status                # "complete", "validationError" (failed input check) or "fatalError" (crash)
