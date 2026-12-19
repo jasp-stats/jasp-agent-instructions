@@ -9,15 +9,29 @@ description: >
 
 # Test in JASP
 
-JASP Desktop can be controlled over JSON-RPC 2.0: load data, create an
-analysis, set its options, read its results. Use jaspTools for ordinary
-development and for tests. Use JASP when the answer depends on the real
-application.
+JASP 0.98 and later can be controlled over JSON-RPC 2.0, directly or with its
+MCP server: load data, create an analysis, set its options, read its results.
+Use jaspTools for ordinary development and for tests. Use JASP when the answer
+depends on the real application.
+
+Look under *This Computer* at the end of `.agents/AGENTS.md` for the JASP to use:
+
+| JASP | What you can do with it |
+|------|-------------------------|
+| Development build | Everything below by yourself, in an instance of your own |
+| Release | The same, but a person has to load your version of the module |
+
+If no development build is there and you need one, ask the user. They can
+download the newest [nightly](https://static.jasp-stats.org/Nightlies/), or have
+you build JASP from source, which takes many gigabytes and up to hours the first
+time. Build only when they ask for it, and follow `jasp-build-guide-*.md` for their
+system in the [development docs](https://github.com/jasp-stats/jasp-desktop/tree/development/Docs/development).
+Then offer to add its path to the file named under *This Computer*.
 
 ## 1) Whose JASP is it?
 
 Every call acts on one running JASP, with the data and analyses open in it.
-There is no undo, and releases have no call that removes an analysis.
+There is no undo, and releases up to 0.99 have no call that removes an analysis.
 
 **Best: an instance of your own.** Development builds accept `--rpcPort=<free port>`,
 which switches RPC on for that session. Give the process a profile of its own,
@@ -47,8 +61,8 @@ Enable JASP-RPC server*. The address and port are shown there.
 
 `rpc_discover` lists the methods of this JASP with their parameters. Check it
 before you rely on one: development builds have `module_installDeveloper`,
-`module_uninstallDeveloper`, `analysis_remove` and `analysis_setFilter`,
-releases may not. If the MCP server of jasp-stats/jasp-mcp is configured, its
+`module_uninstallDeveloper`, `analysis_remove`, `analysis_setFilter` and
+`data_close`, releases up to 0.99 do not. If the MCP server of jasp-stats/jasp-mcp is configured, its
 `jasp_<method>` tools are the same calls. Keep `timeoutMs` below 60000 there,
 because it stops waiting after 60 seconds.
 

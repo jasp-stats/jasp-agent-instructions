@@ -45,7 +45,15 @@ build_stage() {
 \`.agents/\`, with these shared instructions, and \`.claude/\` are git-ignored copies. Never edit or commit them here. Change the source in \`$src\` (jasp-stats/jasp-agent-instructions).
 
 \`AGENTS.md\` in the main folder belongs to this module and is committed. It is only for what holds for this module alone. When you learn such a thing and it will matter again, add it there, together with the change it belongs to. No general rules, no personal paths.
+
+## This Computer
+
 END
+  if [ -s "$src/this-computer.md" ]; then
+    cat "$src/this-computer.md"
+  else
+    echo "The paths of R and JASP are not known yet. Use \`Rscript\` from the PATH. When it is missing or has the wrong version, or you need JASP, ask the user for the paths. Offer to write them to \`$src/this-computer.md\` (git-ignored, for all modules), one line each, such as \`- Rscript: <path>\`, \`- JASP: <path>\`, \`- JASP development build: <path>\`, and then run \`sh '$src/deploy.sh'\` here."
+  fi >> "$stage/.agents/AGENTS.md" || return 1
 
   # Claude Code finds rules and skills only in .claude/. Its CLAUDE.md there
   # imports the module's AGENTS.md, which imports .agents/AGENTS.md.

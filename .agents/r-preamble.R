@@ -1,26 +1,58 @@
-# Shared bootstrap for direct Rscript invocations.
+# Every Rscript call is a new process, so source this first:
 #
-# Agents call R directly -- every Rscript call is a fresh process, so source
-# this first to load the project library and configure jaspTools:
+#   Rscript --no-init-file -e 'source(".agents/r-preamble.R"); agentTestAnalysis("AnalysisName")'
 #
-#   Rscript --no-init-file -e 'source(".agents/r-preamble.R"); agentTestAll()'
-#
-# Run .agents/session_startup.R once first to install the module and jaspTools.
-# Do so too if jaspTools says here that it is not configured. Do not call
-# setupJaspTools() in every process: it deletes its files and downloads them
-# again, and by default it replaces the jaspBase and jaspGraphs of renv.lock.
+# It finds the packages that .agents/setup.R installed, loads jaspTools, and gives you reinstallModule() and showToUser().
 
-renv::load()
-library(jaspTools)
-setPkgOption("module.dirs", ".")
-setPkgOption("reinstall.modules", FALSE)
+options(renv.config.synchronized.check = FALSE) # the module itself is not in renv.lock, so it always reports something
+suppressMessages(renv::load(quiet = TRUE))
+# The same path as in setup.R
+toolsLibrary <- file.path(tools::R_user_dir("jasp-agents", "cache"), paste0("R-", getRversion()[, 1:2], "-", R.version$platform))
+if (!all(dir.exists(file.path(c(.libPaths()[1], toolsLibrary), c("jaspBase", "jaspTools")))))
+  stop("R is not set up for this module. Run: Rscript --no-init-file .agents/setup.R", call. = FALSE)
 
-# Install the module again after a change. Unlike renv::install("."), this works
-# offline and does not touch other packages. A failed installation is an error,
-# so nothing runs with the old code.
+# The library of the module comes first, so the analysis runs with the packages of renv.lock. Only jaspTools and
+# jaspSyntax always come from the library for testing.
+.libPaths(c(.libPaths(), toolsLibrary))
+invisible(loadNamespace("jaspSyntax", lib.loc = toolsLibrary))
+library(jaspTools, lib.loc = toolsLibrary)
+suppressMessages({
+  setPkgOption("module.dirs", ".")
+  setPkgOption("reinstall.modules", FALSE)
+})
+
+# Install the module again after a change. Unlike renv::install("."), this works offline and does not touch other
+# packages. Unlike install.packages(), it shows why an installation failed.
 reinstallModule <- function() {
-  withCallingHandlers(
-    utils::install.packages(".", repos = NULL, type = "source"),
-    warning = function(w) stop(conditionMessage(w), call. = FALSE)
-  )
+  libraries <- Sys.getenv("R_LIBS", NA)
+  Sys.setenv(R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep))
+  on.exit(if (is.na(libraries)) Sys.unsetenv("R_LIBS") else Sys.setenv(R_LIBS = libraries))
+  output <- suppressWarnings(system2(
+    file.path(R.home("bin"), "R"),
+    c("CMD", "INSTALL", "--no-multiarch", paste0("--library=", shQuote(.libPaths()[1])), "."),
+    stdout = TRUE, stderr = TRUE
+  ))
+  if (!is.null(attr(output, "status")))
+    stop("the module was not installed:\n", paste(utils::tail(output, 20), collapse = "\n"), call. = FALSE)
+}
+
+# Nothing opens by itself in the browser of the user. To show them something on purpose, call showToUser() with the
+# results of an analysis or with the path of an HTML file, such as x$snapshotReviews. It returns the path of the page.
+browserOfUser <- getOption("browser")
+options(browser = function(url) message("Not opened in the browser: ", url))
+showToUser <- function(x) {
+  page <- unlist(x)
+  if ("results" %in% names(x)) {
+    blocked <- options(browser = function(url) page <<- url)
+    on.exit(options(blocked))
+    view(x)
+    # R deletes its temporary folder at the end of the call, so keep a copy
+    folder <- tempfile("jasp-results-", dirname(tempdir()))
+    dir.create(folder)
+    file.copy(list.files(dirname(page), full.names = TRUE), folder, recursive = TRUE)
+    page <- normalizePath(file.path(folder, basename(page)), winslash = "/")
+  }
+  for (file in page) utils::browseURL(file, browser = browserOfUser)
+  message("Opened for the user: ", paste(page, collapse = ", "))
+  invisible(page)
 }
