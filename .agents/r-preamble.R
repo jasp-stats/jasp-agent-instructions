@@ -14,6 +14,21 @@ if (!all(dir.exists(file.path(c(.libPaths()[1], toolsLibrary), c("jaspBase", "ja
 # The library of the module comes first, so the analysis runs with the packages of renv.lock. Only jaspTools and
 # jaspSyntax always come from the library for testing.
 .libPaths(c(.libPaths(), toolsLibrary))
+# The Windows release bridge bundles Qt. A Qt kit on PATH can make its child
+# load incompatible platform plugins and wait on a dialog. Respect explicit runtimes.
+if (.Platform$OS.type == "windows") local({
+  runtime <- Sys.getenv(c("JASPSYNTAX_QT_DIR", "JASPSYNTAX_RUNTIME_DIR", "JASPSYNTAX_LIB_DIR",
+                          "JASPSYNTAX_LIB_PATH", "JASP_BUILD_DIR"))
+  provenance <- file.path(toolsLibrary, "jaspSyntax", "libs", .Platform$r_arch, "SyntaxInterface.provenance")
+  if (!any(nzchar(runtime)) && file.exists(provenance) &&
+      any(startsWith(readLines(provenance, warn = FALSE), "binary_origin=https://github.com/jasp-stats/jaspSyntax/releases/"))) {
+    paths <- strsplit(Sys.getenv("PATH"), .Platform$path.sep, fixed = TRUE)[[1L]]
+    kit <- file.exists(file.path(paths, "Qt6Core.dll")) & dir.exists(file.path(dirname(paths), "plugins", "platforms"))
+    if (any(kit))
+      Sys.setenv(PATH = paste(paths[!kit], collapse = .Platform$path.sep))
+  }
+})
+options(jaspTools.checkUpdates = FALSE)
 invisible(loadNamespace("jaspSyntax", lib.loc = toolsLibrary))
 library(jaspTools, lib.loc = toolsLibrary)
 suppressMessages({

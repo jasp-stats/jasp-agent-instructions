@@ -43,7 +43,7 @@ If no good match appears, remove the narrowest term or try the wording users see
 
 **Reproduce it first.** Choose the first source that you have:
 
-1. The reported `.jasp` file. Use `agentRunAnalysis(jaspFile = "<path>", analysis = 1)` and follow the [privacy rules](../../rules/testing-instructions.md#from-a-bug-report).
+1. The reported `.jasp` file. Use `agentRunAnalysis(jaspFile = "<path>", analysis = 1)` and follow the [privacy rules](../../rules/testing-instructions.md#from-a-bug-report). If setup reports replay unavailable, use steps 2 or 3 for the calculation and verify saved-file behaviour in JASP.
 2. A test of the analysis: `grep -rl "AnalysisName" tests/testthat/`. Copy its options and change them to those of the report.
 3. The defaults: `options <- analysisOptions("AnalysisName")`. `str(options)` shows them, and the readiness check of the analysis (often `ready` or `.isReady()`) which of them must be set.
 
@@ -55,7 +55,7 @@ Write a [regression test](../../rules/testing-instructions.md#regression-tests) 
 
 ## 4) Did anything else change?
 
-Reinstall and run the affected tests. Run the full suite before finishing. For unexpected failures, compare with the same tests on the unchanged baseline in a separate worktree. Record pre-existing failures. Investigate [protected tests](../../rules/testing-instructions.md#protected-tests) before proposing changes.
+Reinstall and rerun the regression test and affected tests. For unexplained failures, compare only those tests with the unchanged baseline in a separate worktree. Record pre-existing failures. Investigate [protected tests](../../rules/testing-instructions.md#protected-tests) before proposing changes.
 
 ## 5) What else does the change affect?
 

@@ -71,6 +71,7 @@ if (length(missing))
   problem("jaspTools in ", toolsLibrary, " lacks ", paste(missing, collapse = ", "), ".")
 
 .libPaths(c(.libPaths(), toolsLibrary))
+options(jaspTools.checkUpdates = FALSE)
 library(jaspTools, lib.loc = toolsLibrary)
 desktop <- "/opt/jasp-desktop" # in the JASP container
 if (!file.exists(file.path(toolsLibrary, "jaspTools", "setup_complete.txt")))
@@ -79,6 +80,10 @@ if (!file.exists(file.path(toolsLibrary, "jaspTools", "setup_complete.txt")))
 
 source(".agents/r-preamble.R")
 install("the module", reinstallModule())
+
+if (packageVersion("jaspBase") < "0.20.6")
+  message("Direct .jasp replay unavailable with jaspBase ", packageVersion("jaspBase"),
+          " (requires 0.20.6). Keep the lockfile. Use data and options for calculation tests.")
 
 version <- function(package) paste(package, packageVersion(package))
 message("\nREADY: R ", getRversion(), ", ", version("jaspBase"), ", ", version("jaspTools"), ", ", version("jaspSyntax"))

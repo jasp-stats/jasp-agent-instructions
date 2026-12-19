@@ -6,7 +6,7 @@ paths:
 
 # Tests
 
-Use the test commands in the Tests section of `.agents/AGENTS.md`. Judge the run by `x$status` (0 for success), `x$failures` and `x$warnings`. See `x$logFile` for backtraces. Caught errors in the log and platform-specific skips can be expected. Never reduce coverage to speed up a run.
+Use the test commands in the Tests section of `.agents/AGENTS.md`. Check `x$status` (0 for success), `x$summary$error`, `x$errorModules`, `x$failures` and `x$warnings`. Use `x$logFile` for backtraces. If an option was ignored, verify the intended setting and output before claiming coverage. Caught errors in the log and platform-specific skips can be expected. Never reduce coverage to speed up a run.
 
 ## Test groups
 
@@ -19,7 +19,7 @@ Use the test commands in the Tests section of `.agents/AGENTS.md`. Judge the run
 
 The references of a test file are in `tests/testthat/_snaps/<test file without "test-" and ".R">/`: tables as `*.table.json`, HTML as `*.html`, plots as `*.svg` with their data in `reference_plotobject/`.
 
-Keep shared `helper-*.R` files and snapshot setup files. Leave unclassified tests in place unless asked to sort them.
+Keep shared `helper-*.R` files and snapshot setup files. Treat legacy `test-example-*` files as protected library tests. Leave unclassified tests in place unless asked to sort them.
 
 ### Protected tests
 
@@ -65,7 +65,7 @@ test_that("effect size has the sign of the difference (jasp-issues#1234)", {
   jaspTools::expect_equal_plots(results[["state"]][["figures"]][[plotName]][["obj"]], "descriptives")
   ```
 - **Names of snapshots** must be unique within the file: lower-case letters, digits, `_` and `-`.
-- **Errors:** `results[["status"]]` is `"validationError"` for a failed input check and `"fatalError"` for a crash, with the message in `results[["results"]][["errorMessage"]]`. `runAnalysis()` itself stops when the form refuses an option.
+- **Errors:** `results[["status"]]` is `"validationError"` for a failed input check and `"fatalError"` for an unexpected analysis error, with the message in `results[["results"]][["errorMessage"]]`. `runAnalysis()` itself stops when the form refuses an option.
 
 Use the element paths printed by `agentRunAnalysis()` to write assertions.
 

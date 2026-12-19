@@ -8,7 +8,7 @@ Use the Rscript path under *This Computer*. From the module root, run the follow
 Rscript --no-init-file .agents/setup.R
 ```
 
-Keep test packages out of the module's renv library, `renv.lock` and `DESCRIPTION`. Never run `renv::snapshot()`.
+Keep the module's locked versions during testing. Ignore package update prompts. Keep test packages out of the module's renv library, `renv.lock` and `DESCRIPTION`. Never run `renv::snapshot()`.
 
 Source the preamble in every new R process after setup. After R or QML edits, run `reinstallModule()` before testing. Wait for other R processes using this module to finish first. `devtools::load_all()` breaks QML loading.
 
@@ -29,11 +29,11 @@ results <- agentRunAnalysis(jaspFile = "path/to/file.jasp", analysis = 1)
 
 - Investigate with `agentRunAnalysis()`. Use `runAnalysis()` in automated tests. Keep output short. Never dump results with `str()` or JSON. Generate HTML only for a person, with `showToUser(results)`.
 - Never create jaspResults objects yourself in R. This can crash the process.
-- For form behaviour, option binding, state between runs or bugs specific to Desktop, use [test-in-jasp](.agents/skills/test-in-jasp/SKILL.md). Headless `.jasp` runs load only the first dataset.
+- For form behaviour, option binding, state between runs or bugs specific to Desktop, use [test-in-jasp](.agents/skills/test-in-jasp/SKILL.md). Headless `.jasp` replay needs jaspBase 0.20.6 or later and loads only the first dataset.
 
 ## Tests
 
-Run `x <- agentTestAnalysis("AnalysisName")` while working and `x <- agentTestAll()` before finishing. The suite can run quietly for several minutes. Run it in the background if necessary and let it finish.
+Use `x <- agentTestAnalysis("AnalysisName")` while working. Check `unique(x$tests$file)` for coverage. Run `x <- agentTestAll()` once on the final state and let it finish, even if quiet for several minutes.
 
 Add or change tests only in `test-regression-<analysisname>.R`. The `library`, `verified`, `other` and unclassified `test-<analysisname>.R` files, their data and references are [protected](.agents/rules/testing-instructions.md#protected-tests).
 
