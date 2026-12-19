@@ -49,10 +49,10 @@ When R cannot answer the question (how the form behaves, what JASP passes to R, 
 
 ```r
 x <- agentTestAnalysis("AnalysisName")   # while you work
-x <- agentTestAll()                      # before you start, and at the end
+x <- agentTestAll()                      # at the end
 ```
 
-Both print a summary. `x$failures`, `x$warnings` and `x$logFile` have the details. The whole suite takes 5 minutes or more, and prints little before the end. **Never cancel it.**
+Both print a summary. `x$failures`, `x$warnings` and `x$logFile` have the details. The whole suite takes 5 minutes or more, and prints little before the end: run it in the background if your tool limits the time of a command. **Never cancel it.**
 
 There are four groups of tests, in files named `test-<group>-<name>.R`:
 
