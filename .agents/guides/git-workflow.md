@@ -60,5 +60,5 @@ Keep each pull request to one subject. In public, refer to `INTERNAL-jasp` issue
 ## After the Pull Request
 
 - `unittests.yml` runs the tests on macOS, Windows and Linux with the packages of `renv.lock`. Only its job with the newest packages may fail. If a test fails on one platform only, look for a numerical difference first. Artifacts named `snapshot-diffs*` hold changed plots.
-- `i18nCheck.yml` checks translations, and `remind-news.yml` asks for an entry in `NEWS.md`.
+- `i18nCheck.yml` checks translations. Look for NEWS reminders in the module PR check summary or the legacy reminder workflow.
 - After a merge, fetch upstream and check the resulting module version and generated wrappers.

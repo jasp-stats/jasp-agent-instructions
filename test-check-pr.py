@@ -103,4 +103,22 @@ with tempfile.TemporaryDirectory() as folder:
     commit("maintenance")
     output = compare(0, "--bug-fix")
     assert "NEWS" not in output and "patch" not in output
+    workflow = ".github/workflows/tests.yml"
+    write(workflow, "runs-on: ubuntu-latest")
+    write(".github/actions/setup/action.yml")
+    for path in (".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS"):
+        write(path)
+    commit("new automation and owners")
+    assert compare(1).count("FAIL") == 5
+    assert compare(0, "--ci-change").count("REVIEW") == 5
+    write(workflow, "runs-on: self-hosted")
+    git("rm", "-q", ".github/actions/setup/action.yml")
+    commit("runner change and action removal")
+    assert compare(1).count("FAIL") == 2
+    git("mv", workflow, "moved.yml")
+    write("tests/testthat/test-unclassified.R")
+    commit("move out of workflows and unrelated policy failure")
+    assert compare(1).count("FAIL") == 2
+    output = compare(1, "--ci-change")
+    assert output.count("FAIL") == 1 and workflow in output
     print("PR checks passed")

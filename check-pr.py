@@ -65,7 +65,12 @@ def analysis_file(path):
     return path.startswith("src/") and path.endswith((".c", ".cpp", ".cc", ".h", ".hpp"))
 
 
-def check(base, head, bug_fix=False):
+def ci_file(path):
+    return (path.startswith((".github/workflows/", ".github/actions/"))
+            or path in (".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS"))
+
+
+def check(base, head, bug_fix=False, ci_change=False):
     # A move out of a protected group must still report the original deletion.
     fields = git("diff", "--no-renames", "--name-status", "-z", base, head, "--").split("\0")
     counts = Counter()
@@ -79,6 +84,11 @@ def check(base, head, bug_fix=False):
 
     for change, path in zip(fields[::2], fields[1::2]):
         deleted = change == "D"
+        if ci_file(path):
+            if ci_change:
+                report("REVIEW", "check CI changes and permissions", path)
+            else:
+                report("FAIL", "CI change requires the ci-change label from a maintainer", path)
         analysis |= analysis_file(path)
         news |= path == "NEWS.md" and change in ("A", "M")
         description |= path == "DESCRIPTION"
@@ -125,7 +135,8 @@ if __name__ == "__main__":
     parser.add_argument("base")
     parser.add_argument("head", nargs="?", default="HEAD")
     parser.add_argument("--bug-fix", action="store_true", help="expect a patch bump for analysis fixes")
+    parser.add_argument("--ci-change", action="store_true", help="report intentional CI changes for review")
     args = parser.parse_args()
     base, head = [git("rev-parse", "--verify", "--end-of-options", rev + "^{commit}").strip()
                   for rev in (args.base, args.head)]
-    sys.exit(check(base, head, args.bug_fix))
+    sys.exit(check(base, head, args.bug_fix, args.ci_change))
