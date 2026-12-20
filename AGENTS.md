@@ -1,286 +1,74 @@
 # JASP Module
 
-ALWAYS follow these instructions first and fallback to additional search and context gathering ONLY if the information in these instructions is incomplete or found to be in error.
+## Run R
 
-This is a JASP module. It contains QML user-facing interfaces and R backend computations.
+Use the Rscript path under *This Computer*. From the module root, run the following once per checkout and again if packages are missing. Proceed when it reports `READY`. If it reports `NOT READY`, follow the printed instructions.
 
-In all interactions and commit messages, be extremely concise and sacrifice grammar for the sake of concision.
+```bash
+Rscript --no-init-file .agents/setup.R
+```
 
-## Detailed Instructions
+Keep the module's locked versions during testing. Ignore package update prompts. Keep test packages out of the module's renv library, `renv.lock` and `DESCRIPTION`. Never run `renv::snapshot()`.
 
-For comprehensive guidance on specific topics, read the corresponding rule file **before working on matching file types**:
+Source the preamble in every new R process after setup. After R or QML edits, run `reinstallModule()` before testing. Wait for other R processes using this module to finish first. `devtools::load_all()` breaks QML loading.
 
-- **[Module Architecture](.codex/rules/jasp-module-architecture.md)** - **Start here.** QML-Desktop-R reactive loop, jaspResults persistence, options mapping, data flow. Read when working on `R/*.R`, `inst/qml/*.qml`, or `tests/testthat/*.R`.
-- **[Dependency Management](.codex/rules/jasp-dependency-management.md)** - $dependOn mechanics, inheritance, vectors, per-value deps, sentinel pattern. Read when working on `R/*.R`.
-- **[State Management](.codex/rules/jasp-state-management.md)** - createJaspState caching, model fit patterns, metadata state, dynamic containers. Read when working on `R/*.R`.
-- **[R Backend Development](.codex/rules/r-instructions.md)** - R function structure, validation, style conventions. Read when working on `R/*.R`.
-- **[Tables](.codex/rules/jasp-tables.md)** - Table lifecycle, columns, rows, footnotes, error display. Read when working on `R/*.R`.
-- **[Plots](.codex/rules/jasp-plots.md)** - Plot lifecycle, composite plots, subgroup/facet patterns. Read when working on `R/*.R`.
-- **[Containers & Errors](.codex/rules/jasp-containers-and-errors.md)** - Container patterns, HTML output, error handling. Read when working on `R/*.R`.
-- **[QML Interface Development](.codex/rules/qml-instructions.md)** - QML controls, validation, bindings, and UI patterns. Read when working on `inst/qml/*.qml`.
-- **[Testing & Test Writing](.codex/rules/testing-instructions.md)** - Test framework, snapshots, and test workflow. Read when working on `tests/testthat/*.R`.
-- **[Translation (i18n)](.codex/rules/translation-instructions.md)** - gettext/gettextf/qsTr usage, formatting, plurals. Read when working on `R/*.R`, `inst/qml/*.qml`, or `po/`.
-- **[Output Structure](.codex/rules/jasp-output-structure.md)** - Reading/testing serialized output (containers, tables, plots, state). Read when working on `tests/testthat/*.R` or `R/*.R`.
-- **[Git Workflow](.codex/rules/git-workflow.md)** - Commit conventions, branch strategy, PR guidelines. Read before any git operations.
+```bash
+Rscript --no-init-file -e 'source(".agents/r-preamble.R"); reinstallModule(); agentTestAnalysis("AnalysisName")'
+```
 
-## R Session via MCP
-
-This project uses the `btw` MCP server (`.claude/mcp-server.R`) to provide a persistent R session via `btw_tool_run_r`. The MCP server config is in `.codex/config.toml` (project-scoped) and should NOT be committed to git.
-
-**Session handoff:** The user sets up their R session (RStudio/Positron/radian), runs `btw::btw_mcp_session()`, and hands it over. Connect via `list_r_sessions` / `select_r_session`. All `btw_tool_run_r` calls then execute in the user's session with full access to loaded packages and objects. The following R packages are required for the mcp server: `btw`, `mcptools`.
-
-### Available MCP Tools
-
-Use these R-specific tools instead of shell commands when possible:
-
-| Tool | Use for |
-|------|---------|
-| `btw_tool_run_r` | Execute R code in persistent session (variables persist between calls) |
-| `btw_tool_docs_help_page` | Look up R function documentation |
-| `btw_tool_docs_package_news` | Check package changelogs |
-| `btw_tool_docs_available_vignettes` | Find package vignettes |
-| `btw_tool_env_describe_environment` | Inspect objects in the R session |
-| `btw_tool_env_describe_data_frame` | Inspect data frame structure |
-| `btw_tool_search_packages` | Search CRAN for packages |
-| `btw_tool_session_platform_info` | Check R version and platform |
-| `btw_tool_session_check_package_installed` | Verify package availability |
-
-**Use Codex native tools** (shell, file read/write, apply_patch, search) for file editing, git operations, and file search -- they are faster than MCP equivalents.
-
-## Working Effectively
-
-### Session Setup (done by user)
-
-At the start of a session, check for a connected R session via `list_r_sessions`. If none is available, **prompt the user** to run in their interactive R console:
+For longer calls, use a scratch R script. Use the `func` from `inst/Description.qml` as the analysis name. With `hasWrappers: true`, edit `<func>Internal`.
 
 ```r
-source(".claude/session_startup.R")
-```
-
-This restores dependencies, installs the module, configures jaspTools, and registers the session. Then connect via `list_r_sessions` / `select_r_session`.
-
-### Hot-Reload After Code Changes
-
-- **R code only changed:** `devtools::load_all()` via `btw_tool_run_r`
-- **QML, dependencies, or imports changed:** `renv::install(".", prompt = FALSE)`
-
-### Running Tests
-
-Run via `btw_tool_run_r` in the persistent session:
-
-**Agent-optimized** (preferred -- compact output, returns queryable result object):
-
-```r
-# Full test suite -- returns rich S3 result object
-x <- agentTestAll()
-
-# Specific analysis tests
-x <- agentTestAnalysis("AnalysisName")
-```
-
-These return a `jaspAgentTestResults` object. Console output is a compact one-line summary:
-```
-== Test Results == FAIL: 0 | WARN: 0 | SKIP: 2 | PASS: 72 | Time: 3.6s
-```
-
-Query the result object directly:
-```r
-x$status        # 0 = all passed, 1 = failures
-x$summary       # list(fail, warn, skip, pass, time)
-x$failures      # data.frame: module | file | test | message
-x$warnings      # data.frame: module | file | test | message
-x$skips         # data.frame: module | file | test | reason
-x$tests         # data.frame: all tests with module | file | context | test | passed | failed | ...
-x$errorModules  # named character vector of module-level errors
-x$logFile       # path to detailed JSON log (with backtraces)
-```
-
-**Human-oriented** (verbose output, for interactive use):
-```r
-testAll()
-testAnalysis("AnalysisName")
-```
-
-**Rules:**
-- Tests take 300+ seconds to complete -- **NEVER CANCEL**
-- Run `agentTestAll()` at session start to verify baseline, and after all fixes
-- Use `agentTestAnalysis("Name")` for quick iteration on specific analyses
-- Analysis names are PascalCase exports from NAMESPACE
-- Some tests skip on certain platforms (e.g., Windows) -- expected
-- Some stderr noise (ggplot messages, tryCatch errors) may leak through -- expected and minor
-- **MCP timeout:** If `btw_tool_run_r` times out on `agentTestAll()`, do NOT retry -- use the Bash fallback in [testing-instructions.md](.codex/rules/testing-instructions.md)
-
-**See [testing-instructions.md](.codex/rules/testing-instructions.md) for detailed test writing guidelines, snapshots, and workflows.**
-
-### Running a Specific Analysis
-
-**With built-in debug dataset:**
-```r
-options <- jaspTools::analysisOptions("AnalysisName")
-options$someOption <- value
+source(".agents/r-preamble.R")
+options <- analysisOptions("AnalysisName")
+options$dependent <- "contNormal"
 set.seed(1)
-results <- jaspTools::runAnalysis("AnalysisName", "debug.csv", options, view = FALSE)
+results <- agentRunAnalysis("AnalysisName", "test.csv", options)
+results <- agentRunAnalysis(jaspFile = "path/to/file.jasp", analysis = 1)
 ```
 
-**From a .jasp example file:**
-```r
-jaspFile <- file.path("examples", "Example Name.jasp")
-opts     <- jaspTools::analysisOptions(jaspFile)
-dataset  <- jaspTools::extractDatasetFromJASPFile(jaspFile)
-encoded  <- jaspTools:::encodeOptionsAndDataset(opts, dataset)
-set.seed(1)
-results  <- jaspTools::runAnalysis("AnalysisName", encoded$dataset, encoded$options, encodedDataset = TRUE, view = FALSE)
-```
+- Investigate with `agentRunAnalysis()`. Use `runAnalysis()` in automated tests. Keep output short. Never dump results with `str()` or JSON. Generate HTML only for a person, with `showToUser(results)`.
+- Never create jaspResults objects yourself in R. This can crash the process.
+- For form behaviour, option binding, state between runs or bugs specific to Desktop, use [test-in-jasp](.agents/skills/test-in-jasp/SKILL.md). Headless `.jasp` replay needs jaspBase 0.20.6 or later and loads only the first dataset.
 
-The encoding step is required because JASP internally encodes variable names and options to resolve ambiguities (e.g., same variable used with different types).
+## Tests
 
-**From a user-provided .jasp file:** Use the same pattern above. This is the primary way to reproduce bugs reported by users.
+Use `x <- agentTestAnalysis("AnalysisName")` while working. Check `unique(x$tests$file)` for coverage. Run `x <- agentTestAll()` once on the final state and let it finish, even if quiet for several minutes.
 
-**NEVER instantiate jaspResults C++ objects directly** (e.g., `jaspResultsClass$new()`, `create_cpp_jaspResults()`, `jaspBase:::initJaspResults()`). These require JASP Desktop C++ initialization unavailable in headless R sessions. They crash with `Rcpp::not_initialized` or `Expecting an external pointer`. Always use `jaspTools::runAnalysis()` or `agentTestAll()` which handle initialization internally.
+Add or change tests only in `test-regression-<analysisname>.R`. The `library`, `verified`, `other` and unclassified `test-<analysisname>.R` files, their data and references are [protected](.agents/rules/testing-instructions.md#protected-tests).
 
-### Inspecting Results
+The user reviews new and changed snapshots before a pull request. Accept them yourself only when explicitly asked. Follow the [snapshot review procedure](.agents/rules/testing-instructions.md#snapshot-review).
 
-Always set `view = FALSE` when running `runAnalysis()` manually. This avoids HTML generation; inspect the returned R object instead.
+## Workflow
 
-After `runAnalysis()`, check:
-- `results$status` -- `"complete"` or `"fatalError"`
-- `results$results` -- nested list of output containers, tables, plots
-- `results$results$errorMessage` -- if status is fatalError
+Work on a branch. Follow [fix-bug](.agents/skills/fix-bug/SKILL.md) for bugs and the [git workflow](.agents/guides/git-workflow.md) for branches, commits, briefings and pull requests. **Never push, open a pull request or merge without explicit user approval for that action.**
 
-### Finding Analysis Names
+- For every bug fix, increment the fourth component of `Version:` in `DESCRIPTION` by one and add a `Fixed` entry under `# <moduleName> (development version)` in `NEWS.md`. Create the section if missing. Follow [versioning and NEWS](.agents/guides/git-workflow.md#versioning-and-news) for all user-visible changes. Only create a beta or module release on explicit human request.
+- Preserve the meaning of released analyses in saved files. Check [upgrades](.agents/guides/registration-and-upgrades.md#upgrades) when changing options, values, defaults or analysis names.
+- For a new analysis, add the R function, QML form, registration, exports, regression tests and NEWS entry.
 
-1. Check roxygen documentation in R files (if available)
-2. Parse `NAMESPACE` for `export()` directives
+## Rules and guides
 
-### Test Snapshots
+Read the rules for the files you change before editing. Claude Code loads them automatically.
 
-- Snapshots stored in `tests/testthat/_snaps/`
-- **NEVER automatically accept snapshot changes** -- always notify user for manual inspection
-- When a snapshot is newly created, inform the user
+| Files | Rules |
+|-------|-------|
+| `R/*.R`, `inst/qml/*.qml`, `inst/*.qml` | [Module architecture](.agents/rules/jasp-module-architecture.md) |
+| `R/*.R` | [R code](.agents/rules/r-instructions.md) |
+| `inst/qml/*.qml` | [QML forms](.agents/rules/qml-instructions.md) |
+| `tests/testthat/`, `inst/examples/` | [Tests](.agents/rules/testing-instructions.md) |
 
-### Repository Structure
-```
-/
-├── R/                           # Backend R analysis functions
-├── inst/
-│   ├── qml/                     # QML interface definitions
-│   ├── Descriptions/            # Analysis descriptions (Description.qml)
-│   ├── help/                    # Markdown help files
-│   └── Upgrades.qml             # Version upgrade mappings
-├── examples/                    # Example .jasp files for testing
-├── tests/testthat/              # Unit tests using jaspTools
-├── .codex/                      # Codex CLI instructions and config
-│   ├── config.toml              # MCP servers, sandbox, approval settings
-│   ├── rules/                   # Rule files (referenced from AGENTS.md)
-│   └── README.md                # Codex CLI setup documentation
-├── .agents/                     # Cross-platform agent skills
-│   └── skills/                  # Skills (debugging, etc.)
-├── .claude/                     # Claude Code instructions and MCP server
-│   ├── mcp-server.R             # MCP server startup script (shared)
-│   └── session_startup.R        # R session bootstrap (shared)
-├── .github/workflows/           # CI/CD automation
-├── DESCRIPTION                  # R package metadata
-├── NAMESPACE                    # Exported analysis names
-└── renv.lock                    # R dependency lockfile
-```
+Read the relevant guides when a change involves these subjects.
 
-### Key Files to Check After Changes
-- Always check corresponding test file in `tests/testthat/` when modifying R functions
-- For released analyses, update `inst/Upgrades.qml` when renaming QML options to maintain backward compatibility. For unreleased analyses, keep only the current QML/R names.
+| Subject | Guide |
+|---------|-------|
+| Tables | [jasp-tables.md](.agents/guides/jasp-tables.md) |
+| Plots | [jasp-plots.md](.agents/guides/jasp-plots.md) |
+| Containers, HTML output, error messages | [jasp-containers-and-errors.md](.agents/guides/jasp-containers-and-errors.md) |
+| `$dependOn()`, caching with `createJaspState()` | [jasp-dependencies-and-state.md](.agents/guides/jasp-dependencies-and-state.md) |
+| Text that users see, in R or QML | [translation.md](.agents/guides/translation.md) |
+| Reading results in R | [jasp-output-structure.md](.agents/guides/jasp-output-structure.md) |
+| Registration, wrappers, exports, upgrades | [registration-and-upgrades.md](.agents/guides/registration-and-upgrades.md) |
 
-## Critical Safety Rules
-
-- **NEVER directly edit test files** under `tests/`. Test files are human-owned. Fix source code instead.
-- **NEVER automatically accept snapshot changes** -- always notify user for manual inspection.
-- **NEVER push/create PRs/merge without explicit human approval.**
-- **NEVER use `library()` or `require()`** in R code -- use `package::function()` syntax.
-- **NEVER cancel running tests** -- they take 300+ seconds, always let them complete.
-
-## Development Rules
-
-### Dependencies
-- Avoid new dependencies -- re-implement simple functions instead of importing a whole package
-- If a new dependency is truly needed, add it to DESCRIPTION and update renv.lock
-
-### QML Interface Rules
-- QML interfaces in `inst/qml/` define user-facing options passed to R functions
-- Each analysis links: `inst/Description.qml/` -> `inst/qml/` -> `R/` functions
-- QML elements use `name` (camelCase internal) and `title`/`label` (user-facing)
-- QML `name` values are the exact R option API. When changing option names, update R reads and dependency vectors to the current names; do not keep old aliases for unreleased analyses.
-- Keep maintainable imported QML components when they reduce duplication/clutter. Do not inline or flatten QML solely because `jaspTools::analysisOptions()` cannot see imported components or dynamic bindings.
-- Verify QML/R option contracts with source-aware checks across the main QML file and imported components; when tests need defaults tooling cannot derive, pass explicit GUI-equivalent options instead of adding R defaults.
-- Preserve dynamic `DropDown.values` when they are the clearer GUI. Use static values plus `enabledOptions` only when that is the intended UX, not as a tooling workaround.
-- Document QML elements using `info` property for help generation
-- Use existing QML files as examples for structure and style
-- Add default values to unit tests when adding new QML options
-
-**See [qml-instructions.md](.codex/rules/qml-instructions.md) for comprehensive QML controls reference, validation patterns, and UI conventions.**
-
-### R Backend Rules
-- R functions in `R/` directory called by analyses in `inst/Descriptions/`
-- Use camelCase for all function and variable names
-- NEVER use `library()` or `require()` - use `package::function()` syntax
-- Access `options` list via `options[["name"]]` notation to avoid partial matching
-- Treat GUI options as a strict contract: do not add R-side normalization, alias maps, compatibility layers, or backup defaults for missing QML options in unreleased work. Missing/disconnected options should fail so the QML/R mismatch is fixed.
-- For checkbox options, use `if (options[["flag"]])`, not `isTRUE(options[["flag"]])`; `isTRUE()` masks missing options.
-- Follow CRAN guidelines for code structure and documentation
-
-**See [r-instructions.md](.codex/rules/r-instructions.md) for complete R function structure, jaspResults API, output components (tables/plots/containers/state), and coding conventions.**
-
-### Input Validation and Error Handling
-- **TARGETED VALIDATION ONLY**: Since `options` are validated in the GUI, R functions should NOT check user input validity except for specific cases
-- **VALIDATE ONLY**: `dataset` object (data.frame from GUI), `TextField` options, and `FormulaField` options (arbitrary text input)
-- Use `gettext()` and `gettextf()` for all user-visible messages (internationalization)
-- For `dataset` validation, check: missing values, infinity, negative values, insufficient observations, factor levels, variance
-- Example: `.hasErrors(dataset, type = c('observations', 'variance', 'infinity'), all.target = options$variables, observations.amount = '< 3', exitAnalysisIfErrors = TRUE)`
-- Validate dataset assumptions automatically when required for analysis validity
-- Use footnotes for assumption violations that affect specific cells/values
-- Place critical errors that invalidate entire analysis over the results table
-
-### Error Message Guidelines
-- Write clear, actionable error messages that prevent user confusion
-- Use `gettextf()` with placeholders for dynamic content: `gettextf("Number of factor levels is %1$s in %2$s", levels, variable)`
-- For multiple arguments, use `%1$s`, `%2$s` format for translator clarity
-- Use `ngettext()` for singular/plural forms
-- Never mark empty strings for translation
-- Use UTF-8 encoding for non-ASCII characters: `\u03B2` for beta
-- Double `%` characters in format strings: `gettextf("%s%% CI for Mean")`
-
-**See [translation-instructions.md](.codex/rules/translation-instructions.md) for comprehensive i18n guidelines including QML qsTr(), R gettext/gettextf/ngettext, formatting rules, and Weblate workflow.**
-
-## CI/CD Pipeline
-- GitHub Actions in `.github/workflows/unittests.yml` runs on every push
-- Triggers on changes to R, test, or package files
-- Uses jasp-stats/jasp-actions reusable workflow
-
-## Git Workflow
-
-- **ALWAYS work on feature branches** -- never commit directly to `master`
-- **NEVER push/create PRs/merge without explicit human approval**
-- Commit locally freely, but wait for approval before pushing to remote
-
-## Common Tasks
-
-### Adding New Analysis
-
-1. Create R function in `R/` directory following camelCase naming
-2. Add QML interface in `inst/qml/`
-3. Define analysis in `inst/Description.qml`
-4. Add unit tests in `tests/testthat/`
-5. Run `agentTestAll()` to validate (300+ seconds, NEVER CANCEL)
-
-### Modifying Existing Analysis
-
-1. Update R function maintaining existing interface
-2. Update QML if adding/changing options
-3. Update unit tests and expected results
-4. Add upgrade mapping to `inst/Upgrades.qml` if renaming options for a released analysis
-5. Run tests: `agentTestAll()` (NEVER CANCEL, 300+ seconds)
-
-### Detailed Development Process
-- **Step 1**: Create main analysis function with `jaspResults`, `dataset`, `options` arguments
-- **Step 2**: **CRITICAL** - Use `.quitAnalysis()` for `dataset`, `TextField`, `FormulaField` validation only
-- **Step 3**: Create output tables/plots with proper dependencies, citations, column specs
-- Use `createJaspTable()`, `createJaspPlot()`, `createJaspHtml()` for output elements
-- Always set `$dependOn()` for proper caching and state management
-- Use containers for grouping related elements, state objects for reusing computed results
+- Ask before adding a dependency. Update `DESCRIPTION` and use `renv::record("<package>@<version>")` for it and any missing dependencies.
+- Never hand-edit generated files (`R/*Wrapper.R`, `man/`, roxygen2-generated `NAMESPACE`, `po/`, `inst/po/`, `inst/qml/translations/`).
