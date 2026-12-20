@@ -2,6 +2,7 @@
 
 Compare two Git trees. Exit 1 for policy violations, 0 for review-only findings.
 """
+import argparse
 import json
 import re
 import subprocess
@@ -45,11 +46,31 @@ def locked_tools(rev):
     return tools.intersection(json.loads(git("show", rev + ":renv.lock"))["Packages"])
 
 
-def check(base, head):
+def module_version(rev):
+    if not git("ls-tree", rev, "--", "DESCRIPTION"):
+        return None
+    match = re.search(r"^Version:[ \t]*(\d+\.\d+\.\d+(?:\.\d+)?)[ \t\r]*$",
+                      git("show", rev + ":DESCRIPTION"), re.MULTILINE)
+    if match:
+        parts = tuple(map(int, match[1].split(".")))
+        return parts if len(parts) == 4 else (*parts, 0)
+    return None
+
+
+def analysis_file(path):
+    if path.startswith("R/"):
+        return path.endswith((".R", ".r")) and not path.endswith("Wrapper.R")
+    if path.startswith("inst/qml/"):
+        return path.endswith((".qml", ".js"))
+    return path.startswith("src/") and path.endswith((".c", ".cpp", ".cc", ".h", ".hpp"))
+
+
+def check(base, head, bug_fix=False):
     # A move out of a protected group must still report the original deletion.
     fields = git("diff", "--no-renames", "--name-status", "-z", base, head, "--").split("\0")
     counts = Counter()
     failures = 0
+    analysis = news = description = False
 
     def report(kind, reason, path):
         nonlocal failures
@@ -58,6 +79,9 @@ def check(base, head):
 
     for change, path in zip(fields[::2], fields[1::2]):
         deleted = change == "D"
+        analysis |= analysis_file(path)
+        news |= path == "NEWS.md" and change in ("A", "M")
+        description |= path == "DESCRIPTION"
         if not deleted and any(path == p.rstrip("/") or (p.endswith("/") and path.startswith(p))
                                for p in agent_paths):
             report("FAIL", "shared or personal agent file", path)
@@ -75,10 +99,21 @@ def check(base, head):
 
         if path == "renv.lock":
             for package in sorted(locked_tools(head) - locked_tools(base)):
-                report("REVIEW", "new test dependency", package)
+                report("FAIL", "new test dependency", package)
         if (path.startswith(("man/", "po/", "inst/po/", "inst/qml/translations/"))
                 or re.fullmatch(r"R/.*Wrapper\.R", path) or path == "NAMESPACE"):
             report("REVIEW", "check generated files and exports", path)
+
+    if analysis and not news:
+        report("REVIEW", "analysis changed without a NEWS entry", "NEWS.md")
+    if description or (bug_fix and analysis):
+        old, new = module_version(base), module_version(head)
+        if not old or not new:
+            report("REVIEW", "cannot compare module versions", "DESCRIPTION")
+        elif old[:3] != new[:3]:
+            report("REVIEW", "confirm requested beta or release", "DESCRIPTION")
+        elif bug_fix and analysis and new[3] != old[3] + 1:
+            report("REVIEW", "expected one patch increment for this fix", "DESCRIPTION")
 
     print("Changed test and reference files (moves count twice)")
     print("  ".join(f"{group}={counts[group]}" for group in (*groups, "unclassified")))
@@ -86,8 +121,11 @@ def check(base, head):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) not in (2, 3):
-        sys.exit("Usage: check-pr.py BASE [HEAD]")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("base")
+    parser.add_argument("head", nargs="?", default="HEAD")
+    parser.add_argument("--bug-fix", action="store_true", help="expect a patch bump for analysis fixes")
+    args = parser.parse_args()
     base, head = [git("rev-parse", "--verify", "--end-of-options", rev + "^{commit}").strip()
-                  for rev in (sys.argv[1], sys.argv[2] if len(sys.argv) == 3 else "HEAD")]
-    sys.exit(check(base, head))
+                  for rev in (args.base, args.head)]
+    sys.exit(check(base, head, args.bug_fix))
