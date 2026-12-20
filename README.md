@@ -83,8 +83,10 @@ base=$(git merge-base "$target_branch" HEAD) && python3 path/to/check-pr.py "$ba
 
 The check compares committed paths without rename detection. A move shows both the deletion and addition. It reads package names only if `renv.lock` changed. It needs no R, network or third-party packages.
 
-- **Fail** on added or changed agent files covered by [the ignore list](module-files/gitignore), committed snapshot candidates, or new unclassified test scripts.
-- **Review** protected or unclassified files, deleted regression files, added testing dependencies, and changes to generated files or exports. Reviewers assess intent and evidence.
+- **Fail** on added or changed agent files covered by [the ignore list](module-files/gitignore), committed snapshot candidates, new unclassified test scripts, or additions of jaspTools, jaspSyntax, testthat or vdiffr to renv.lock. Existing entries are grandfathered.
+- **Review** protected or unclassified files, deleted regression files, and changes to generated files or exports. Reviewers assess intent and evidence.
+- **NEWS and version review** R, QML, JavaScript and native source changes prompt a reminder if NEWS.md was neither added nor modified. Generated R wrappers are excluded. Pass `--bug-fix` for analysis fixes to check a single patch increment (a missing fourth number counts as zero). Changes to the first three numbers always prompt confirmation. These heuristics cannot verify the content of a note or human approval.
+- **CI changes** Additions, modifications and deletions under `.github/workflows/`, `.github/actions/` or any supported `CODEOWNERS` path fail by default. A maintainer can mark an intentional PR with `ci-change` (locally `--ci-change`). The check still lists each change for review. The label persists across pushes and does not prove approval. Require code owner review and dismiss stale approvals in repository rules.
 - **CI pilot** Use a trusted copy of the checker and its ignore list in an existing job with the two commits available. The PR template is static. Include the check output in the job log. No workflow is installed by `add-module.sh`.
 
 Run `python3 test-check-pr.py` to test these rules on a disposable repository.
