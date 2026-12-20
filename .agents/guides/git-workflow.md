@@ -57,6 +57,19 @@ Use the module's pull request template when available. Cover these points in the
 
 Keep each pull request to one subject. In public, refer to `INTERNAL-jasp` issues by number only. Show the user the proposed text. Get explicit approval for each push, pull request and merge. Never force-push a shared branch.
 
+## Pull request labels
+
+When opening a module pull request, apply the label for its main purpose in the target repository. Verify the label on GitHub and preserve unrelated labels.
+
+| Change | Label |
+|---|---|
+| Bug fix | `bug` |
+| New feature | `enhancement` |
+| Documentation change | `documentation` |
+| CI maintenance | `ci-change` |
+
+Apply `ci-change` only for intentional CI or code ownership changes requested by a maintainer. The label persists across pushes and does not replace code owner review.
+
 ## After the Pull Request
 
 - `unittests.yml` runs the tests on macOS, Windows and Linux with the packages of `renv.lock`. Only its job with the newest packages may fail. If a test fails on one platform only, look for a numerical difference first. Artifacts named `snapshot-diffs*` hold changed plots.
